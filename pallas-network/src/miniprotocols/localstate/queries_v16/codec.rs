@@ -1179,6 +1179,58 @@ pub mod tests {
         assert_eq!(hex::encode(bytes), "821827d9010280");
     }
 
+    /// MUST FIRE: a cost model entry carrying three languages and no fourth,
+    /// which is what a Conway node sends, comes back under the three names and
+    /// goes out as the bytes it came in.
+    ///
+    /// The bytes here are written by hand, so the map header, the key order and
+    /// the array form are the wire's claim about the shape rather than this
+    /// crate's own encoder agreeing with itself.
+    #[test]
+    fn test_cost_models_with_three_languages_round_trip() {
+        use crate::miniprotocols::localstate::queries_v16::CostModels;
+
+        // a map of three, keys 0, 1 and 2, each a definite length array, which
+        // the ledger writes for a list of 23 items or fewer
+        let wire = hex::decode("a300821a000189b41901a401811a000189b402822002").expect("hex");
+
+        let models: CostModels = minicbor::decode(&wire).expect("decode three cost models");
+
+        assert_eq!(models.plutus_v1, Some(vec![100788, 420]));
+        assert_eq!(models.plutus_v2, Some(vec![100788]));
+        assert_eq!(models.plutus_v3, Some(vec![-1, 2]));
+        assert_eq!(models.plutus_v4(), None);
+        assert!(models.unknown.is_empty());
+
+        assert_eq!(
+            hex::encode(minicbor::to_vec(&models).expect("encode")),
+            hex::encode(&wire)
+        );
+    }
+
+    /// MUST FIRE: a model under a key none of the named fields covers is
+    /// carried by its number and written back, so a language the ledger adds
+    /// before this type has a name for it survives a decode and an encode
+    /// instead of disappearing between them.
+    #[test]
+    fn test_a_cost_model_beyond_the_named_languages_round_trips() {
+        use crate::miniprotocols::localstate::queries_v16::CostModels;
+
+        // one model at key 4, which no field here is named for
+        let wire = hex::decode("a104820102").expect("hex");
+
+        let models: CostModels = minicbor::decode(&wire).expect("decode an unnamed cost model");
+
+        assert_eq!(models.plutus_v4(), None);
+        let carried: Vec<(u64, Vec<i64>)> = models.unknown.iter().cloned().collect();
+        assert_eq!(carried, vec![(4u64, vec![1i64, 2])]);
+
+        assert_eq!(
+            hex::encode(minicbor::to_vec(&models).expect("encode")),
+            hex::encode(&wire)
+        );
+    }
+
     // TODO: DRY with other decode/encode roundtripss
     // Decode a value of type T, transform it to U and encode that again to form a roundtrip.
     #[cfg(feature = "blueprint")]
