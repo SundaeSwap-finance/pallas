@@ -356,6 +356,16 @@ pub struct CostModels {
     pub unknown: KeyValuePairs<u64, CostModel>,
 }
 
+impl CostModels {
+    /// Returns the Plutus v4 cost model, which the Dijkstra ledger writes under key 3.
+    pub fn plutus_v4(&self) -> Option<&CostModel> {
+        self.unknown
+            .iter()
+            .find(|entry| entry.0 == 3)
+            .map(|entry| &entry.1)
+    }
+}
+
 #[derive(Encode, Decode, Debug, PartialEq, Eq, Clone)]
 pub struct ExUnitPrices {
     #[n(0)]
