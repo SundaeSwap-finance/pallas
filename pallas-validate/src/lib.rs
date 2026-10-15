@@ -40,9 +40,8 @@
 //! - `phase2` — pulls in Plutus script execution and exposes the `phase2`
 //!   module.
 //! - `unstable`: exposes APIs that may change between minor releases. It adds
-//!   the Dijkstra protocol parameters to `MultiEraProtocolParameters`. A
-//!   Dijkstra transaction under them fails `phase1::validate_tx` with
-//!   `ValidationError::UnsupportedEra`.
+//!   the Dijkstra protocol parameters to `MultiEraProtocolParameters`. Under
+//!   them `phase1::validate_tx` validates a Dijkstra transaction.
 //!
 //! # Further reading
 //!
@@ -57,6 +56,10 @@
 //! as `pallas::ledger::validate`.
 //!
 //! [`pallas`]: https://crates.io/crates/pallas
+
+#[cfg(feature = "unstable")]
+#[macro_use]
+mod labels;
 
 /// Phase-1 (structural / rule-based) validation, with one module per era.
 pub mod phase1;
