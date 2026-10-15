@@ -1,0 +1,145 @@
+{
+ "record": 1065,
+ "tx": "83a400d9010281825820816763043a21ef4c6c513de4046a7c703d63542ce5967c92874bffd5b4d36ca4000181825839007c1e5e74394cac19b20496f48d1a317f49b9c8210d7e4cb1f2c9ded35bfbf7d0fcf28944f6e957a8b0348c53b52886c5018771667dc631e31b009fdf42d8a97d55021a0003288204d90102818b03581ccd090ee68236c776a0c3154527172337074e4fcdc03835748ec254705820781d0d3771641ba5e9c789b9573f12d623a654a408363fa435498e17e86e1da98258c005472fed8d7d0e40d9b2ef97073c70a8a7e408bbc473bdc6a95366473a2df810d5b4e665879eff34f37acb5e5c3db9e3014b98f47715e2d49fd9703942e7d77b1f7d39e9e53895c2e43728c84084e3ce6f6a7b0c73338b757070a48827c5553315e990eb954e7247a9be7b17c3ef121b186438830143bc3b7b69b37d52e0c64653f5de16a0efc1dfd3177a946534297c02a556ccefeb7f5c838fa89f675b01de85186967c0580e1677d15c5f74fd476bf1613ba4b9363e5e5e5fdad62a3d33ef586007495f8f1efafc250f42485fa26a2bac654a31a0a65c6601d3ae6796b6e64a759d240230d80db2d39072c29bcd6f405b180ab62214868b1b6f94ad410684e52c2fb87a8966c4dc4b889a4752547135b40c2d584a0cf281162fb30aafa71449cd1a05ce86211a155e9ecad81e820001581de0c41d805762202e3415228c13545c3279fcc2245a86160a3f470372b7d901028080f6a100d9010282825820bdf4133ad708567eca55271690fe22419776f3fa33cfdac14537b2d15c61c48c5840f3513852a693be2cf51a27898b1930e5dc637ef3efa203eb42fc511a9b397c984b99751aff748d8271a8bc28276c56418c0af15f1cb089399d8b4353ad99740e82582070aba66f8b5272add9c37897ca6554fe8739eb401e3e88d58efe49fdc7c2d51a5840514b06258b6afcc122a290be41de478ea7b3205852dcb9f573eba7b530ad20dfe47af44ac9e3e825d281f3e08bcda08369a1381248ce45840cd17705dfee9b09f6",
+ "utxos": [
+  [
+   "825820816763043a21ef4c6c513de4046a7c703d63542ce5967c92874bffd5b4d36ca400",
+   "82583900a43e4b2d1f080878a4b04dcd49d37ddd29ac8774c434ad13f6ed2dac965a1e917bd156de214fe4d5a2e53bccb315083f1669aea15ec121571b009fdf42d8aca5d7"
+  ]
+ ],
+ "parameters": {
+  "collateralPercentage": 150,
+  "committeeMaxTermLength": 20,
+  "committeeMinSize": 1,
+  "dRepActivity": 100,
+  "dRepDeposit": 70000000,
+  "dRepVotingThresholds": {
+   "committeeNoConfidence": 0.65,
+   "committeeNormal": 0.65,
+   "hardForkInitiation": 0.51,
+   "motionNoConfidence": 0.51,
+   "ppEconomicGroup": 0.51,
+   "ppGovGroup": 0.75,
+   "ppNetworkGroup": 0.51,
+   "ppTechnicalGroup": 0.51,
+   "treasuryWithdrawal": 0.51,
+   "updateToConstitution": 0.65
+  },
+  "executionUnitPrices": {
+   "priceMemory": 0.0577,
+   "priceSteps": 7.21e-05
+  },
+  "govActionDeposit": 123,
+  "govActionLifetime": 30,
+  "leiosAnnouncementPeriodLength": 1000,
+  "leiosCommitteeSize": 900,
+  "leiosDiffusionPeriodLength": 7000,
+  "leiosQuorumStakeThreshold": 0.75,
+  "leiosVotePeriodLength": 4000,
+  "maxBlockBodySize": 65536,
+  "maxBlockExecutionUnits": {
+   "memory": 200000000,
+   "steps": 200000000000
+  },
+  "maxBlockHeaderSize": 0,
+  "maxCollateralInputs": 3,
+  "maxEndorserBlockExecutionUnits": {
+   "memory": 720000000,
+   "steps": 200000000000
+  },
+  "maxEndorserBlockReferencesSize": 100000,
+  "maxEndorserBlockTxsSize": 1000000,
+  "maxPledgeLeverage": null,
+  "maxRefScriptSizePerBlock": 1048576,
+  "maxRefScriptSizePerEndorserBlock": 4194304,
+  "maxRefScriptSizePerTx": 204800,
+  "maxTxExecutionUnits": {
+   "memory": 10000000,
+   "steps": 10000000000
+  },
+  "maxTxSize": 16384,
+  "maxValueSize": 5000,
+  "minFeeRefScriptCostPerByte": 15,
+  "minPoolCost": 340000000,
+  "minPoolMargin": 0.015,
+  "monetaryExpansion": 0.003,
+  "perasBootstrapRound": 0,
+  "perasCertBoost": 15,
+  "perasHealingFactor": 0.5,
+  "perasMinCandidateBlockAge": 90,
+  "perasQuorumThresholdSafetyMargin": 0.05,
+  "perasTargetCommitteeSize": 800,
+  "poolPledgeInfluence": 0.3,
+  "poolRetireMaxEpoch": 18,
+  "poolVotingThresholds": {
+   "committeeNoConfidence": 0.65,
+   "committeeNormal": 0.65,
+   "hardForkInitiation": 0.51,
+   "motionNoConfidence": 0.51,
+   "ppSecurityGroup": 0.51
+  },
+  "protocolVersion": {
+   "major": 12,
+   "minor": 0
+  },
+  "refInputsCostPerDatumByte": 0,
+  "refInputsCostPerMultiAssetByte": 0,
+  "refScriptCostMultiplier": 1.2,
+  "refScriptCostStride": 25600,
+  "stakeAddressDeposit": 2000000,
+  "stakePoolDeposit": 500000000,
+  "stakePoolTargetNum": 150,
+  "treasuryCut": 0.2,
+  "txFeeFixed": 155381,
+  "txFeePerByte": 44,
+  "utxoCostPerByte": 4310
+ },
+ "outcome": [
+  "accepted"
+ ],
+ "min_fee": 188161,
+ "pools": {
+  "cd090ee68236c776a0c3154527172337074e4fcdc03835748ec25470": {
+   "active": {
+    "vrf": "0c5cf58d57299b077597e27000775ed31ce6f580f98fe4f5dcd2790b57bbb3ee",
+    "bls_key": "121649f47f402f9ee82952e7f84f297e3930228e5bb8dc11082beeb4240472be227dfe778bc761df5277d9b17ed9f93303756ef4f79424f06a289850ac31350b6b6ce15d8fbd6ce3698460f7f6089fc1c5fcdc8de7a3cf68a42f805e5aa80e8b07fefb2186e1a8b5c8aa897110a214d0e45005664b9d74b509d7ed56df8e102bbde891672b9eabb14c20e16fb85019780e91075ad2b336cedb8961b93323e947435fdc7f46da01e9e7df9e8c997c30e9b7e3679ae31b3678219dfdd98147844b",
+    "pledge": 9325716,
+    "cost": 350624622,
+    "margin": [
+     0,
+     1
+    ],
+    "reward_account": "e057167a0757d5c36c86f4160184da482f362bade324f03d30b01de7e3",
+    "owners": [],
+    "relays": [],
+    "metadata": null
+   },
+   "future": {
+    "vrf": "4812377cfb2686f070e5e5c26d48be3fa64d66a09d2c87f0140993197b4aaa51",
+    "bls_key": "121649f47f402f9ee82952e7f84f297e3930228e5bb8dc11082beeb4240472be227dfe778bc761df5277d9b17ed9f93303756ef4f79424f06a289850ac31350b6b6ce15d8fbd6ce3698460f7f6089fc1c5fcdc8de7a3cf68a42f805e5aa80e8b07fefb2186e1a8b5c8aa897110a214d0e45005664b9d74b509d7ed56df8e102bbde891672b9eabb14c20e16fb85019780e91075ad2b336cedb8961b93323e947435fdc7f46da01e9e7df9e8c997c30e9b7e3679ae31b3678219dfdd98147844b",
+    "pledge": 84487175,
+    "cost": 383271786,
+    "margin": [
+     0,
+     1
+    ],
+    "reward_account": "e0030a31f9af899641cb39a18f74c7c76ca40aa40c211e9c738db14a00",
+    "owners": [],
+    "relays": [],
+    "metadata": null
+   },
+   "retiring": false
+  }
+ },
+ "vrf_key_hashes": {
+  "0c5cf58d57299b077597e27000775ed31ce6f580f98fe4f5dcd2790b57bbb3ee": 1,
+  "4812377cfb2686f070e5e5c26d48be3fa64d66a09d2c87f0140993197b4aaa51": 1
+ },
+ "bls_key_hashes": [
+  "4404abc6655e51a89fcc3eabe612318317aa06959132dfcc3cf7ff9520f1a086"
+ ],
+ "bls_key_hashes_after": [
+  "4404abc6655e51a89fcc3eabe612318317aa06959132dfcc3cf7ff9520f1a086",
+  "b30cd9250b2f8fe9f85b2a9b18a77b62099795f6e62594f504b25676b8db0b25"
+ ]
+}
