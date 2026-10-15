@@ -1,0 +1,106 @@
+{
+ "record": 2305,
+ "tx": "83a400d90102818258206880728c317c0c5e6f1299fba3e2d731674fdedef0d9ebce23b5df8f23028a2d010181825839007528dcb69293a146b298b2639fa089f05d39917b36f3a4c2bb521ebf80d939bb7a6d8412341573b63921b0471f668433888fa45df2c925de1b009fdf42d8efd827021a00030e6a178183a300d90102818258206880728c317c0c5e6f1299fba3e2d731674fdedef0d9ebce23b5df8f23028a2d00018004d90102818a03581c1cca48da7f291b81a09ddc0e132fce0c5a1ef3410e5a70f9fcd5f7775820915f28cd55f31287171e6543133d85598bb2cd4d4ced30705fe86d836f7c8ee11a05474fe31a08449d9bd81e820001581de0d525d722726188ca255ec56f74c8fffbbdbcaace452708d1e4a19d7bd901028080f6a100d901028282582075cde77e39893cdd602a3520574ddbde032042e36e45a4fe5bddbbbb0eb89d8258409d2d835226c71f59817b24bff17fcad904ff7e13012186daa02d4cc63119afb420d6c5b143bbd8cc12d22ee793c87d6abb58ec3eb9805acf1c782e678c9e9b04825820f89f4ced2bcadb9b4dd280c3ca3420a67b988ead541156b68376a5c3c537b6c05840e7e4b493079d9d9dc3e011dad68259eecafeb2f50dcb2d7139f81347d54ab824feeb9e76171edf01c4ee8be3ecf1454b2297d8533e89254414eb63693553310bf6a100d9010281825820bd6e14c6d87433103a22c10ef27c74cddbff2555653e98e7e5eb740faf38931358405e703151e23155f84fcce497bd8e3b381cbba83a613a889dbc0b3879b18fc06cc154adb3f0ceab057e62543ef9b87379ab258c20b663d75cfc2d64df896b2b0df6",
+ "utxos": [
+  [
+   "8258206880728c317c0c5e6f1299fba3e2d731674fdedef0d9ebce23b5df8f23028a2d00",
+   "825839005171565d6638c6a2c70317dab436e6cbe27c05a128b80419eec6ea6a4631775bc8e05d5ec0865e7dccf9d4f87812f9c7c9141c2c7ae047bc1a000f4240"
+  ],
+  [
+   "8258206880728c317c0c5e6f1299fba3e2d731674fdedef0d9ebce23b5df8f23028a2d01",
+   "82581d601e8a1089b693d46503868c1e687baeb384b21e64ae8c85daa37d58d41b009fdf42f6b10951"
+  ]
+ ],
+ "parameters": {
+  "collateralPercentage": 150,
+  "committeeMaxTermLength": 20,
+  "committeeMinSize": 1,
+  "dRepActivity": 100,
+  "dRepDeposit": 70000000,
+  "dRepVotingThresholds": {
+   "committeeNoConfidence": 0.65,
+   "committeeNormal": 0.65,
+   "hardForkInitiation": 0.51,
+   "motionNoConfidence": 0.51,
+   "ppEconomicGroup": 0.51,
+   "ppGovGroup": 0.75,
+   "ppNetworkGroup": 0.51,
+   "ppTechnicalGroup": 0.51,
+   "treasuryWithdrawal": 0.51,
+   "updateToConstitution": 0.65
+  },
+  "executionUnitPrices": {
+   "priceMemory": 0.0577,
+   "priceSteps": 7.21e-05
+  },
+  "govActionDeposit": 123,
+  "govActionLifetime": 30,
+  "leiosAnnouncementPeriodLength": 1000,
+  "leiosCommitteeSize": 900,
+  "leiosDiffusionPeriodLength": 7000,
+  "leiosQuorumStakeThreshold": 0.75,
+  "leiosVotePeriodLength": 4000,
+  "maxBlockBodySize": 65536,
+  "maxBlockExecutionUnits": {
+   "memory": 200000000,
+   "steps": 200000000000
+  },
+  "maxBlockHeaderSize": 0,
+  "maxCollateralInputs": 3,
+  "maxEndorserBlockExecutionUnits": {
+   "memory": 720000000,
+   "steps": 200000000000
+  },
+  "maxEndorserBlockReferencesSize": 100000,
+  "maxEndorserBlockTxsSize": 1000000,
+  "maxPledgeLeverage": null,
+  "maxRefScriptSizePerBlock": 1048576,
+  "maxRefScriptSizePerEndorserBlock": 4194304,
+  "maxRefScriptSizePerTx": 204800,
+  "maxTxExecutionUnits": {
+   "memory": 10000000,
+   "steps": 10000000000
+  },
+  "maxTxSize": 16384,
+  "maxValueSize": 5000,
+  "minFeeRefScriptCostPerByte": 15,
+  "minPoolCost": 340000000,
+  "minPoolMargin": 0.015,
+  "monetaryExpansion": 0.003,
+  "perasBootstrapRound": 0,
+  "perasCertBoost": 15,
+  "perasHealingFactor": 0.5,
+  "perasMinCandidateBlockAge": 90,
+  "perasQuorumThresholdSafetyMargin": 0.05,
+  "perasTargetCommitteeSize": 800,
+  "poolPledgeInfluence": 0.3,
+  "poolRetireMaxEpoch": 18,
+  "poolVotingThresholds": {
+   "committeeNoConfidence": 0.65,
+   "committeeNormal": 0.65,
+   "hardForkInitiation": 0.51,
+   "motionNoConfidence": 0.51,
+   "ppSecurityGroup": 0.51
+  },
+  "protocolVersion": {
+   "major": 12,
+   "minor": 0
+  },
+  "refInputsCostPerDatumByte": 0,
+  "refInputsCostPerMultiAssetByte": 0,
+  "refScriptCostMultiplier": 1.2,
+  "refScriptCostStride": 25600,
+  "stakeAddressDeposit": 2000000,
+  "stakePoolDeposit": 500000000,
+  "stakePoolTargetNum": 150,
+  "treasuryCut": 0.2,
+  "txFeeFixed": 155381,
+  "txFeePerByte": 44,
+  "utxoCostPerByte": 4310
+ },
+ "outcome": [
+  "accepted"
+ ],
+ "min_fee": 182089,
+ "bls_key_hashes_after": []
+}
