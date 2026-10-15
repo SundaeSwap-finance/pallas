@@ -1,3 +1,7 @@
+// Earlier eras retain the existing registry evaluator and its historical behavior.
+#[cfg(feature = "unstable")]
+pub(crate) use super::native_evaluator::eval_native;
+
 use pallas_codec::minicbor;
 use pallas_plutus::uplc::{
     Constant, CostModel, Data, ExBudget, Language as PlutusLanguage, ProtocolVersion,

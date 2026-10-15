@@ -15,6 +15,8 @@ use pallas_primitives::{
     ExUnits, PlutusData, alonzo,
     conway::{Language, Redeemer, RedeemerTag},
 };
+#[cfg(feature = "unstable")]
+use pallas_traverse::MultiEraRedeemerTag;
 use pallas_traverse::{MultiEraRedeemer, MultiEraTx};
 
 use tracing::{debug, instrument};
@@ -31,6 +33,46 @@ pub struct TxEvalResult {
     pub success: bool,
     pub logs: Vec<String>,
     pub failure_message: Option<String>,
+}
+
+#[cfg(feature = "unstable")]
+#[derive(Debug)]
+pub struct MultiEraTxEvalResult {
+    /// The index in its batch of the sub transaction whose redeemer this is, none for a top level redeemer.
+    pub sub_transaction: Option<u32>,
+    pub tag: MultiEraRedeemerTag,
+    pub index: u32,
+    pub units: ExUnits,
+    pub success: bool,
+    pub logs: Vec<String>,
+    pub failure_message: Option<String>,
+}
+
+/// A redeemer with the language of its script and the arguments the script is applied to.
+#[cfg(feature = "unstable")]
+#[derive(Debug)]
+pub struct RedeemerArguments {
+    /// The index in its batch of the sub transaction whose redeemer this is, none for a top level redeemer.
+    pub sub_transaction: Option<u32>,
+    pub tag: MultiEraRedeemerTag,
+    pub index: u32,
+    pub language: pallas_primitives::dijkstra::Language,
+    pub args: Vec<PlutusData>,
+}
+
+#[cfg(feature = "unstable")]
+impl From<TxEvalResult> for MultiEraTxEvalResult {
+    fn from(result: TxEvalResult) -> Self {
+        MultiEraTxEvalResult {
+            sub_transaction: None,
+            tag: result.tag.into(),
+            index: result.index,
+            units: result.units,
+            success: result.success,
+            logs: result.logs,
+            failure_message: result.failure_message,
+        }
+    }
 }
 
 enum CostModelSource<'a> {
@@ -196,6 +238,22 @@ fn budget_from_pparams(pparams: &MultiEraProtocolParameters) -> ExBudget {
         i64::try_from(units.steps).unwrap_or(i64::MAX),
         i64::try_from(units.mem).unwrap_or(i64::MAX),
     )
+}
+
+#[cfg(feature = "unstable")]
+pub fn eval_multi_era_tx(
+    tx: &MultiEraTx,
+    pparams: &MultiEraProtocolParameters,
+    utxos: &UtxoMap,
+    slot_config: &SlotConfig,
+) -> Result<Vec<MultiEraTxEvalResult>, Error> {
+    match tx.era() {
+        pallas_traverse::Era::Dijkstra => super::dijkstra::eval_tx(tx, pparams, utxos, slot_config),
+        _ => Ok(eval_tx(tx, pparams, utxos, slot_config)?
+            .into_iter()
+            .map(Into::into)
+            .collect()),
+    }
 }
 
 pub fn eval_tx(
