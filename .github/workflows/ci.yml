@@ -122,6 +122,11 @@ jobs:
         with:
           size: small
           args: -p pallas-validate --features unstable
+      - name: Test validation with phase two enabled
+        uses: ./.github/actions/sized-tests
+        with:
+          size: small
+          args: -p pallas-validate --features phase2
 
   large:
     name: Large tests
