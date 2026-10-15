@@ -197,10 +197,9 @@ Where to start for common jobs:
 - `pallas-traverse/unstable` adds Dijkstra to the `MultiEra*` types and makes `MultiEraHeader`
   non-exhaustive, so a match over it needs a wildcard arm.
 - `pallas-validate/unstable` adds the Dijkstra protocol parameters to `MultiEraProtocolParameters`.
-  A Dijkstra transaction under them fails `phase1::validate_tx` with
-  `ValidationError::UnsupportedEra`. With `phase2`, `phase2::evaluate_tx` returns
-  `phase2::error::Error::WrongEra()` for any era after Conway even without
-  `pallas-validate/unstable`.
+  Under them `phase1::validate_tx` validates a Dijkstra transaction. With `phase2`,
+  `phase2::evaluate_tx` returns `phase2::error::Error::WrongEra()` for any era after Conway even
+  without `pallas-validate/unstable`.
 - `pallas-utxorpc/unstable` adds the `v1` module, which maps onto the v1 schema.
 - `pallas-utxorpc/unstable` maps Dijkstra through the accessors that can hold its types.
 - `pallas-network/unstable` decodes Dijkstra tx rejections: `ShelleyBasedEra::Dijkstra`,
