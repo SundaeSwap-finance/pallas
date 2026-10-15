@@ -21,7 +21,7 @@ use tracing::{debug, instrument};
 
 /// Default restricting execution budget used by [`eval_redeemer`], which does
 /// not receive protocol parameters. Matches mainnet Conway epoch 661 limits.
-const DEFAULT_EX_BUDGET: ExBudget = ExBudget::new(10_000_000_000, 16_500_000);
+pub(super) const DEFAULT_EX_BUDGET: ExBudget = ExBudget::new(10_000_000_000, 16_500_000);
 
 #[derive(Debug)]
 pub struct TxEvalResult {
@@ -242,13 +242,13 @@ pub fn eval_tx(
     result
 }
 
-struct EvalEnv<'a> {
-    protocol: ProtocolVersion,
-    cost_model: &'a CostModel,
-    budget: ExBudget,
+pub(super) struct EvalEnv<'a> {
+    pub(super) protocol: ProtocolVersion,
+    pub(super) cost_model: &'a CostModel,
+    pub(super) budget: ExBudget,
 }
 
-fn execute_script(
+pub(super) fn execute_script(
     language: Language,
     tx_info: TxInfo,
     script_bytes: &[u8],
@@ -263,7 +263,7 @@ fn execute_script(
         .0
         .as_ref()
         .ok_or(Error::ScriptContextBuildError)?
-        .to_plutus_data();
+        .to_plutus_data_with_protocol(env.protocol.major);
     drop(script_context);
 
     let invocation = match language {
