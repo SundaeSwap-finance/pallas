@@ -349,3 +349,15 @@ and reads two redeemers from witness key 5.
 The purposes, indexes and units are the ledger's own print of the decoded
 witness set, and the tags were read from the bytes with a standalone CBOR
 walker rather than with pallas.
+
+## Header hashes of the Musashi capture fixtures
+
+Each header hash these fixtures pin is the one the reference writer's
+`decode` command prints with the Haskell ledger at
+`7e72138b4b4979d6b3159ea5c3adcd2c290f9e7f`.
+
+- `musashi-phase1`: the hashes of its three blocks, from ledger `7e72138b`.
+- `musashi-ttl`: the `block` of `confirmed-ttl/inclusion.json`, from ledger
+  `7e72138b`.
+- `musashi-registration`: the `header_hash` of each block in
+  `provenance.json`, from ledger `7e72138b`.
