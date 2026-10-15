@@ -1,0 +1,104 @@
+{
+ "record": 2310,
+ "tx": "83a400d90102818258207991cdc0944a3de98be337b789552a73618ae582bc9aa9d8a297ec051d0942b200018182581d608445d32882ee183d8aceae4759390970fa55ba3142142f468b8ab6ab1b009fdf42d8cb903f021a0002ebd104d90102818a03581c1cca48da7f291b81a09ddc0e132fce0c5a1ef3410e5a70f9fcd5f7775820915f28cd55f31287171e6543133d85598bb2cd4d4ced30705fe86d836f7c8ee11a01201d0b1a11d289e6d81e820001581de0f85c830964f202ec7d4002683442416b6f82138cb62ddf3ee4401483d901028080f6a100d901028282582075cde77e39893cdd602a3520574ddbde032042e36e45a4fe5bddbbbb0eb89d8258406218095fd3e7d762e8517782bf2450df30ae42cc1f27f83496049e183605bcb157d35ff5ebbc4341266153a217ff368579a84d7874a0bb429c79122e0c03e7048258204423ef662b349bde1cafa46d58f1f9a4c5198c058821bc6a9c8200593d5bc9ab5840ddcdaf257e0d843782b5a0efc2f7eca71bc7c84bb8e5a191b0b386f2bfdf6564d9387c19b66ed2579e7e01f602b10a00643edce3ca86cb0a46e3fad85975a00df6",
+ "utxos": [
+  [
+   "8258207991cdc0944a3de98be337b789552a73618ae582bc9aa9d8a297ec051d0942b200",
+   "82581d60316c8f181981dd7604f5623e3c50dd44dd4206d57a0a910904e26f4d1b009fdf42d8ce7c10"
+  ]
+ ],
+ "parameters": {
+  "collateralPercentage": 150,
+  "committeeMaxTermLength": 20,
+  "committeeMinSize": 1,
+  "dRepActivity": 100,
+  "dRepDeposit": 70000000,
+  "dRepVotingThresholds": {
+   "committeeNoConfidence": 0.65,
+   "committeeNormal": 0.65,
+   "hardForkInitiation": 0.51,
+   "motionNoConfidence": 0.51,
+   "ppEconomicGroup": 0.51,
+   "ppGovGroup": 0.75,
+   "ppNetworkGroup": 0.51,
+   "ppTechnicalGroup": 0.51,
+   "treasuryWithdrawal": 0.51,
+   "updateToConstitution": 0.65
+  },
+  "executionUnitPrices": {
+   "priceMemory": 0.0577,
+   "priceSteps": 7.21e-05
+  },
+  "govActionDeposit": 123,
+  "govActionLifetime": 30,
+  "leiosAnnouncementPeriodLength": 1000,
+  "leiosCommitteeSize": 900,
+  "leiosDiffusionPeriodLength": 7000,
+  "leiosQuorumStakeThreshold": 0.75,
+  "leiosVotePeriodLength": 4000,
+  "maxBlockBodySize": 65536,
+  "maxBlockExecutionUnits": {
+   "memory": 200000000,
+   "steps": 200000000000
+  },
+  "maxBlockHeaderSize": 0,
+  "maxCollateralInputs": 3,
+  "maxEndorserBlockExecutionUnits": {
+   "memory": 720000000,
+   "steps": 200000000000
+  },
+  "maxEndorserBlockReferencesSize": 100000,
+  "maxEndorserBlockTxsSize": 1000000,
+  "maxPledgeLeverage": null,
+  "maxRefScriptSizePerBlock": 1048576,
+  "maxRefScriptSizePerEndorserBlock": 4194304,
+  "maxRefScriptSizePerTx": 204800,
+  "maxTxExecutionUnits": {
+   "memory": 10000000,
+   "steps": 10000000000
+  },
+  "maxTxSize": 16384,
+  "maxValueSize": 5000,
+  "minFeeRefScriptCostPerByte": 15,
+  "minPoolCost": 340000000,
+  "minPoolMargin": 0.015,
+  "monetaryExpansion": 0.003,
+  "perasBootstrapRound": 0,
+  "perasCertBoost": 15,
+  "perasHealingFactor": 0.5,
+  "perasMinCandidateBlockAge": 90,
+  "perasQuorumThresholdSafetyMargin": 0.05,
+  "perasTargetCommitteeSize": 800,
+  "poolPledgeInfluence": 0.3,
+  "poolRetireMaxEpoch": 18,
+  "poolVotingThresholds": {
+   "committeeNoConfidence": 0.65,
+   "committeeNormal": 0.65,
+   "hardForkInitiation": 0.51,
+   "motionNoConfidence": 0.51,
+   "ppSecurityGroup": 0.51
+  },
+  "protocolVersion": {
+   "major": 12,
+   "minor": 0
+  },
+  "refInputsCostPerDatumByte": 0,
+  "refInputsCostPerMultiAssetByte": 0,
+  "refScriptCostMultiplier": 1.2,
+  "refScriptCostStride": 25600,
+  "stakeAddressDeposit": 2000000,
+  "stakePoolDeposit": 500000000,
+  "stakePoolTargetNum": 150,
+  "treasuryCut": 0.2,
+  "txFeeFixed": 155381,
+  "txFeePerByte": 44,
+  "utxoCostPerByte": 4310
+ },
+ "outcome": [
+  "accepted"
+ ],
+ "min_fee": 174037,
+ "pools": {
+  "1cca48da7f291b81a09ddc0e132fce0c5a1ef3410e5a70f9fcd5f777": "915f28cd55f31287171e6543133d85598bb2cd4d4ced30705fe86d836f7c8ee1"
+ }
+}
