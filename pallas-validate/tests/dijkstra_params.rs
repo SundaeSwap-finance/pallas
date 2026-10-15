@@ -10,8 +10,8 @@ use pallas_validate::{
     phase1::validate_tx,
     utils::{
         AccountState, CertState, DijkstraProtParams, Environment, MultiEraProtocolParameters,
-        UTxOs,
-        ValidationError::{TxAndProtParamsDiffer, UnsupportedEra},
+        UTxOs, UnsupportedFeature,
+        ValidationError::{DijkstraUnsupported, PostAlonzo, TxAndProtParamsDiffer},
     },
 };
 
@@ -173,7 +173,7 @@ fn a_conway_transaction_under_dijkstra_parameters_differs_from_them() {
 }
 
 #[test]
-fn a_dijkstra_transaction_under_dijkstra_parameters_is_an_unsupported_era() {
+fn a_dijkstra_transaction_under_dijkstra_parameters_is_checked_by_the_ledger_rules() {
     let cbor =
         hex::decode(include_str!("../../test_data/dijkstra-guarding-redeemer.tx").trim()).unwrap();
     let tx = MultiEraTx::decode_for_era(Era::Dijkstra, &cbor).unwrap();
@@ -187,11 +187,11 @@ fn a_dijkstra_transaction_under_dijkstra_parameters_is_an_unsupported_era() {
         &mut CertState::default(),
     );
 
-    assert!(matches!(result, Err(UnsupportedEra)), "{result:?}");
+    assert!(matches!(result, Err(PostAlonzo(_))), "{result:?}");
 }
 
 #[test]
-fn a_dijkstra_sub_transaction_under_dijkstra_parameters_is_an_unsupported_era() {
+fn a_dijkstra_sub_transaction_is_not_validated_alone() {
     let cbor = hex::decode(include_str!("../../test_data/dijkstra-sub-output-top-datum.tx").trim())
         .unwrap();
     let tx = MultiEraTx::decode_for_era(Era::Dijkstra, &cbor).unwrap();
@@ -207,7 +207,13 @@ fn a_dijkstra_sub_transaction_under_dijkstra_parameters_is_an_unsupported_era() 
         &mut CertState::default(),
     );
 
-    assert!(matches!(result, Err(UnsupportedEra)), "{result:?}");
+    assert!(
+        matches!(
+            result,
+            Err(DijkstraUnsupported(UnsupportedFeature::Subtransactions))
+        ),
+        "{result:?}"
+    );
 }
 
 #[cfg(feature = "phase2")]
