@@ -28,6 +28,9 @@ tracing.workspace = true
 pallas-plutus = { workspace = true, optional = true }
 amaru-uplc = { version = "0.1.0", optional = true } # v2: remove amaru-uplc; FlatDecode wraps pallas_plutus::uplc::flat::DecodeError
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [features]
 phase2 = ["dep:pallas-plutus", "amaru-uplc"]
 unstable = ["pallas-traverse/unstable", "pallas-primitives/unstable"]
