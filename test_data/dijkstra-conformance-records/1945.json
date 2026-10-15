@@ -1,0 +1,112 @@
+{
+ "record": 1945,
+ "tx": "83a400d90102818258205e5cd142ee0a3a4106c74ff31dda93b066fb50cef2523f5619cfcdc4ae597e5101018182581d605b61ff4a85b121c8950cd58e54344196ba2f1560f3bfcfa39548de471b009fdf42f6803591021a0002e686178183a300d90102818258205e5cd142ee0a3a4106c74ff31dda93b066fb50cef2523f5619cfcdc4ae597e510012d90102818258203589727a6ef6689d2bb15e42633a2a0c00af65d6854c1a521fdfda330d119fd1000180a100d9010281825820f8e8d623634b31a5765ab805a836d2b36ec17b8744166305ffb7270d8afe36b8584095da4fd39843b3b2350a94f342e0b55148431f4bf0410b97cbde81cbf194f721f7a4ac34bcae121f5651cd9b4f4ae643fb71b3327bc74bb0bd40f4e63751b008f6a100d9010281825820514f431bc2e95b629dcf6baf8147584219e1845509cec4118a50561c88ae41215840a46146c4806ee1a5e10654a630746c04643e73f364c027cbe8d493502b34db7206ed4c42ed6dff2eab181af9cdfad1d102503e15c899630625db464ba3329b0af6",
+ "utxos": [
+  [
+   "8258203589727a6ef6689d2bb15e42633a2a0c00af65d6854c1a521fdfda330d119fd100",
+   "a300581d60ddf249b43ee959c99102497a3d1098d0c50edf871f8e4464de8f539a011a0013a9f203d818585f8204585b58590102003322232993370e90014800c880094a19900191000a4532600c00328009803800a50024928d28099319801a49035054350049a930dd54c9bac001914800c8a400645001006802400a6eb8c024004244440045742ae701"
+  ],
+  [
+   "8258205e5cd142ee0a3a4106c74ff31dda93b066fb50cef2523f5619cfcdc4ae597e5100",
+   "82583900801c62e159a68a4f4050982168e5aaab297264add08a88a9123a6f69273cf07f32df8c9cb8687b15f664f946c92b55a5ce98d716010e1d0a1a000f4240"
+  ],
+  [
+   "8258205e5cd142ee0a3a4106c74ff31dda93b066fb50cef2523f5619cfcdc4ae597e5101",
+   "82581d6054dc070794d3c4d41e9f0fa29d6c1dc62070d6e4821f31ec98644d251b009fdf42f673d9d7"
+  ]
+ ],
+ "parameters": {
+  "collateralPercentage": 150,
+  "committeeMaxTermLength": 20,
+  "committeeMinSize": 1,
+  "dRepActivity": 100,
+  "dRepDeposit": 70000000,
+  "dRepVotingThresholds": {
+   "committeeNoConfidence": 0.65,
+   "committeeNormal": 0.65,
+   "hardForkInitiation": 0.51,
+   "motionNoConfidence": 0.51,
+   "ppEconomicGroup": 0.51,
+   "ppGovGroup": 0.75,
+   "ppNetworkGroup": 0.51,
+   "ppTechnicalGroup": 0.51,
+   "treasuryWithdrawal": 0.51,
+   "updateToConstitution": 0.65
+  },
+  "executionUnitPrices": {
+   "priceMemory": 0.0577,
+   "priceSteps": 7.21e-05
+  },
+  "govActionDeposit": 123,
+  "govActionLifetime": 30,
+  "leiosAnnouncementPeriodLength": 1000,
+  "leiosCommitteeSize": 900,
+  "leiosDiffusionPeriodLength": 7000,
+  "leiosQuorumStakeThreshold": 0.75,
+  "leiosVotePeriodLength": 4000,
+  "maxBlockBodySize": 65536,
+  "maxBlockExecutionUnits": {
+   "memory": 200000000,
+   "steps": 200000000000
+  },
+  "maxBlockHeaderSize": 0,
+  "maxCollateralInputs": 3,
+  "maxEndorserBlockExecutionUnits": {
+   "memory": 720000000,
+   "steps": 200000000000
+  },
+  "maxEndorserBlockReferencesSize": 100000,
+  "maxEndorserBlockTxsSize": 1000000,
+  "maxPledgeLeverage": null,
+  "maxRefScriptSizePerBlock": 1048576,
+  "maxRefScriptSizePerEndorserBlock": 4194304,
+  "maxRefScriptSizePerTx": 204800,
+  "maxTxExecutionUnits": {
+   "memory": 10000000,
+   "steps": 10000000000
+  },
+  "maxTxSize": 16384,
+  "maxValueSize": 5000,
+  "minFeeRefScriptCostPerByte": 100000,
+  "minPoolCost": 340000000,
+  "minPoolMargin": 0.015,
+  "monetaryExpansion": 0.003,
+  "perasBootstrapRound": 0,
+  "perasCertBoost": 15,
+  "perasHealingFactor": 0.5,
+  "perasMinCandidateBlockAge": 90,
+  "perasQuorumThresholdSafetyMargin": 0.05,
+  "perasTargetCommitteeSize": 800,
+  "poolPledgeInfluence": 0.3,
+  "poolRetireMaxEpoch": 18,
+  "poolVotingThresholds": {
+   "committeeNoConfidence": 0.65,
+   "committeeNormal": 0.65,
+   "hardForkInitiation": 0.51,
+   "motionNoConfidence": 0.51,
+   "ppSecurityGroup": 0.51
+  },
+  "protocolVersion": {
+   "major": 12,
+   "minor": 0
+  },
+  "refInputsCostPerDatumByte": 0,
+  "refInputsCostPerMultiAssetByte": 0,
+  "refScriptCostMultiplier": 1.2,
+  "refScriptCostStride": 25600,
+  "stakeAddressDeposit": 2000000,
+  "stakePoolDeposit": 500000000,
+  "stakePoolTargetNum": 150,
+  "treasuryCut": 0.2,
+  "txFeeFixed": 155381,
+  "txFeePerByte": 44,
+  "utxoCostPerByte": 4310
+ },
+ "outcome": [
+  "refused"
+ ],
+ "min_fee": 9272805,
+ "failures": [
+  "FeeTooSmallUTxO"
+ ]
+}
