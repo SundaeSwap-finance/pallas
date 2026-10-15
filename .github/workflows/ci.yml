@@ -91,7 +91,7 @@ jobs:
         uses: ./.github/actions/sized-tests
         with:
           size: small
-          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano --features unstable
+          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano -p u5c-chain-oracle --features unstable
       - name: Test unstable blueprint feature
         uses: ./.github/actions/sized-tests
         with:
@@ -156,7 +156,7 @@ jobs:
         uses: ./.github/actions/sized-tests
         with:
           size: large
-          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano --features unstable
+          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano -p u5c-chain-oracle --features unstable
 
   features:
     name: Features (${{ matrix.flags }})
