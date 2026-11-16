@@ -67,21 +67,26 @@ cargo clippy --workspace --all-targets -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
 ```
 
-Build and test:
+Build and test. `.config/nextest.toml` puts every test in the `small`, `medium` or `large` group
+with that size's time limit, and CI runs each group in its own job on every push. `cargo-nextest`
+skips doctests, so the small job follows each run with `cargo test --doc` under the small limit:
 
 ```sh
-cargo build --workspace --all-targets
-cargo test --workspace
+cargo build --workspace --all-targets --profile test
+cargo nextest run --workspace --run-ignored all -E 'group(small)'
+cargo nextest run --workspace --run-ignored all -E 'group(medium)'
+cargo nextest run --workspace --run-ignored all -E 'group(large)'
+CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER='timeout 60' cargo test --doc --workspace
 ```
 
-Feature runs:
+Feature runs, each in every group that has tests under it:
 
 ```sh
-cargo test -p pallas-network -p pallas-network2 --features blueprint
-cargo test -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network -p pallas-hardano -p pallas-network2 --features unstable
-cargo test -p pallas-primitives -p pallas-network2 --features unstable,blueprint
-cargo test -p pallas-validate --features unstable
-cargo test -p pallas-validate --features unstable,phase2
+cargo nextest run -p pallas-network -p pallas-network2 --features blueprint
+cargo nextest run -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network -p pallas-hardano -p pallas-network2 --features unstable
+cargo nextest run -p pallas-primitives -p pallas-network2 --features unstable,blueprint
+cargo nextest run -p pallas-validate --features unstable
+cargo nextest run -p pallas-validate --features unstable,phase2
 cargo check --workspace --all-targets --no-default-features
 cargo check --workspace --all-targets --all-features
 ```
