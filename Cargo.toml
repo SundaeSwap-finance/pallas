@@ -68,6 +68,9 @@ pallas-math = { version = "=1.5.2", path = "pallas-math" }
 pallas-plutus = { version = "=1.5.2", path = "pallas-plutus" }
 pallas-validate = { version = "=1.5.2", path = "pallas-validate" }
 
+[profile.test.package."*"]
+opt-level = 1
+
 [workspace.metadata.release]
 push = false
 publish = false
