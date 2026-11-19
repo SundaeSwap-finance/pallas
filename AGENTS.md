@@ -201,6 +201,8 @@ Where to start for common jobs:
   `get_current_pparams` reads it. Its `UTxOByAddress`, `UTxOByTxin` and `UTxOWhole` read UTxO
   replies whose reference scripts may be PlutusV4 or a native script with a guard.
 - `pallas-hardano/unstable` renders those rejections in the submit-api JSON.
+- `pallas-network/unstable` also decodes a PlutusV4 reference script, and
+  `pallas-hardano/unstable` displays its hash.
 - `pallas-network2/unstable` adds `InitiatorEvent::PeerDisconnected` and `DisconnectReason`, and
   makes `InitiatorEvent` non-exhaustive, so a match over it needs a wildcard arm. It writes a
   LeiosFetch endorser block in tag 24 and reads one with or without the tag. It writes each
