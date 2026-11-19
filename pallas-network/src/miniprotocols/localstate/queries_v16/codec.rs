@@ -1231,6 +1231,60 @@ pub mod tests {
         );
     }
 
+    fn utxo_reply_with_script_ref(script_ref: &str) -> Vec<u8> {
+        let key = format!("825820{}01", "00".repeat(32));
+        let address = format!("581d61{}", "00".repeat(28));
+        let len = script_ref.len() / 2;
+        let header = if len < 24 {
+            format!("{:02x}", 0x40 + len)
+        } else {
+            format!("58{len:02x}")
+        };
+        let output = format!("a300{address}011a000f424003d818{header}{script_ref}");
+        hex::decode(format!("a1{key}{output}")).unwrap()
+    }
+
+    #[test]
+    fn a_utxo_reply_with_a_plutus_v4_reference_script_is_refused() {
+        use crate::miniprotocols::localstate::queries_v16::UTxOByAddress;
+
+        let bytes = utxo_reply_with_script_ref("820446450101002499");
+
+        let err = minicbor::decode::<UTxOByAddress>(&bytes).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("invalid variant for script enum: 4"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a_utxo_reply_with_a_guard_native_script_is_refused() {
+        use crate::miniprotocols::localstate::queries_v16::UTxOByAddress;
+
+        let bytes = utxo_reply_with_script_ref(&format!("820082068200581c{}", "00".repeat(28)));
+
+        let err = minicbor::decode::<UTxOByAddress>(&bytes).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("unknown variant id for native script"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn a_utxo_reply_with_a_reference_script_tag_no_era_defines_is_refused() {
+        use crate::miniprotocols::localstate::queries_v16::UTxOByAddress;
+
+        let bytes = utxo_reply_with_script_ref("820546450101002499");
+
+        let err = minicbor::decode::<UTxOByAddress>(&bytes).unwrap_err();
+        assert!(
+            err.to_string()
+                .contains("invalid variant for script enum: 5")
+        );
+    }
+
     // TODO: DRY with other decode/encode roundtripss
     // Decode a value of type T, transform it to U and encode that again to form a roundtrip.
     #[cfg(feature = "blueprint")]
