@@ -2,8 +2,7 @@
 use super::{PoolParam, ValidationError};
 use pallas_crypto::hash::{Hash, Hasher};
 use pallas_primitives::{
-    Coin, Epoch, UnitInterval,
-    dijkstra::{GovActionId, StakeCredential},
+    Coin, Epoch, UnitInterval, conway::GovActionId, dijkstra::StakeCredential,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
