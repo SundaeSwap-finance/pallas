@@ -788,26 +788,26 @@ fn parameter_update(u: &dijkstra::ProtocolParamUpdate) -> Value {
         }
     }
     let ratios: [(&str, Option<&RationalNumber>); 9] = [
-        ("poolPledgeInfluence", pool_pledge_influence.as_ref()),
-        ("monetaryExpansion", expansion_rate.as_ref()),
-        ("treasuryCut", treasury_growth_rate.as_ref()),
+        ("poolPledgeInfluence", pool_pledge_influence.as_deref()),
+        ("monetaryExpansion", expansion_rate.as_deref()),
+        ("treasuryCut", treasury_growth_rate.as_deref()),
         (
             "minFeeRefScriptCostPerByte",
-            minfee_refscript_cost_per_byte.as_ref(),
+            minfee_refscript_cost_per_byte.as_deref(),
         ),
         (
             "refScriptCostMultiplier",
-            ref_script_cost_multiplier.as_ref(),
+            ref_script_cost_multiplier.as_deref(),
         ),
-        ("minPoolMargin", min_pool_margin.as_ref()),
+        ("minPoolMargin", min_pool_margin.as_deref()),
         (
             "leiosQuorumStakeThreshold",
-            leios_quorum_stake_threshold.as_ref(),
+            leios_quorum_stake_threshold.as_deref(),
         ),
-        ("perasHealingFactor", peras_healing_factor.as_ref()),
+        ("perasHealingFactor", peras_healing_factor.as_deref()),
         (
             "perasQuorumThresholdSafetyMargin",
-            peras_quorum_threshold_safety_margin.as_ref(),
+            peras_quorum_threshold_safety_margin.as_deref(),
         ),
     ];
     for (name, value) in ratios {
@@ -866,7 +866,7 @@ fn parameter_update(u: &dijkstra::ProtocolParamUpdate) -> Value {
         ];
         fields.push((
             "poolVotingThresholds",
-            data_list(all.into_iter().map(data_ratio)),
+            data_list(all.into_iter().map(|x| data_ratio(x))),
         ));
     }
     if let Some(t) = drep_voting_thresholds {
@@ -884,11 +884,11 @@ fn parameter_update(u: &dijkstra::ProtocolParamUpdate) -> Value {
         ];
         fields.push((
             "dRepVotingThresholds",
-            data_list(all.into_iter().map(data_ratio)),
+            data_list(all.into_iter().map(|x| data_ratio(x))),
         ));
     }
     if let Some(x) = max_pledge_leverage {
-        fields.push(("maxPledgeLeverage", data_nullable(x, data_ratio)));
+        fields.push(("maxPledgeLeverage", data_nullable(x, |r| data_ratio(r))));
     }
     if let Some(x) = peras_bootstrap_round {
         fields.push(("perasBootstrapRound", data_nullable(x, |r| data_int(r))));
