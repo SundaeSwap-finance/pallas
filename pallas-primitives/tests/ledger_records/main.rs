@@ -279,7 +279,7 @@ fn action_id(x: &pallas_primitives::conway::GovActionId) -> Value {
 }
 
 fn previous(x: Option<&dijkstra::GovActionId>) -> Value {
-    optional(x, action_id)
+    optional(x, |id| action_id(id))
 }
 
 fn drep(x: &dijkstra::DRep) -> Value {
@@ -475,7 +475,7 @@ fn output(x: &dijkstra::TransactionOutput) -> Value {
             ])
         }
         dijkstra::TransactionOutput::PostAlonzo(o) => {
-            let (coin, multi) = match &o.value {
+            let (coin, multi) = match &*o.value {
                 conway::Value::Coin(c) => (leaf(c), map([])),
                 conway::Value::Multiasset(c, m) => (leaf(c), assets(m)),
             };
@@ -741,7 +741,10 @@ fn parameter_update(u: &dijkstra::ProtocolParamUpdate) -> Value {
             "maxRefScriptSizePerTx",
             max_ref_script_size_per_tx.map(u64::from),
         ),
-        ("refScriptCostStride", *ref_script_cost_stride),
+        (
+            "refScriptCostStride",
+            ref_script_cost_stride.map(|x| u64::from(x.get())),
+        ),
         (
             "leiosAnnouncementPeriodLength",
             leios_announcement_period_length.map(u64::from),
@@ -1027,7 +1030,7 @@ fn intervals(x: Option<&dijkstra::AccountBalanceIntervals>) -> Value {
 }
 
 fn donation(x: Option<&dijkstra::PositiveCoin>) -> Value {
-    leaf(&x.map(|coin| u64::from(*coin)).unwrap_or(0))
+    leaf(&x.map(|coin| u64::from(**coin)).unwrap_or(0))
 }
 
 fn shared<'a>(
