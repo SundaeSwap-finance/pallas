@@ -88,6 +88,7 @@ cargo nextest run -p pallas-primitives -p pallas-network2 --features unstable,bl
 cargo nextest run -p pallas-validate --features unstable
 cargo nextest run -p pallas-validate --features unstable,phase2
 cargo nextest run -p pallas-validate --features phase2
+cargo nextest run -p pallas-validate --features phase2,unstable
 cargo check --workspace --all-targets --no-default-features
 cargo check --workspace --all-targets --all-features
 ```
