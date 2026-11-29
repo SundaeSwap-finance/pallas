@@ -16,7 +16,10 @@ slow-timeout = { period = "900s", terminate-after = 1 }
 
 [[profile.default.overrides]]
 filter = '''
-    (binary_id(pallas-validate::dijkstra_ttl) & (
+    (binary_id(pallas-primitives::ledger_records) & (
+      test(=pallas_decodes_what_the_ledger_writes)
+    ))
+  | (binary_id(pallas-validate::dijkstra_ttl) & (
       test(=captured_ttl_estimation_succeeds)
       | test(=captured_ttl_phase_one_succeeds)
       | test(=captured_ttl_phase_two_succeeds)
