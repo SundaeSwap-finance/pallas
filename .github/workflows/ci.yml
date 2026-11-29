@@ -385,9 +385,17 @@ jobs:
           base: ${{ needs.api-baseline.outputs.rev }}
           features: phase2
 
+  reference-writer:
+    name: Reference writer
+    uses: ./.github/workflows/reference-writer.yml
+    permissions:
+      contents: read
+      packages: write
+
   ci-passed:
     if: always()
     needs:
+      - reference-writer
       - fmt
       - clippy
       - docs
