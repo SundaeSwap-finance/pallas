@@ -57,6 +57,9 @@ filter = '''
   | (binary_id(pallas-utxorpc::ledger_records) & (
       test(=pallas_maps_the_datums_the_ledger_finds)
     ))
+  | (binary_id(pallas-network::ledger_records) & (
+      test(=pallas_reads_the_utxo_replies_the_ledger_writes)
+    ))
   | (binary_id(pallas-validate::dijkstra_ttl) & (
       test(=captured_ttl_estimation_succeeds)
       | test(=captured_ttl_phase_one_succeeds)
