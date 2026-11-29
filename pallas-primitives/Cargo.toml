@@ -20,6 +20,7 @@ serde = { workspace = true }
 serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
+ledger-oracle-judge = { git = "https://github.com/geofflittle/dolos", rev = "ef62540d64ce76e114a1460c6f7e1980249b303a" }
 proptest = { workspace = true, features = ["alloc"] }
 serde_json.workspace = true
 test-case = "3.3.1"
