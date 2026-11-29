@@ -77,7 +77,35 @@ impl Disagreement {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Commit(&'static str);
+
+impl Commit {
+    pub const fn new(hash: &'static str) -> Commit {
+        let digits = hash.as_bytes();
+        let mut i = 0;
+        while i < digits.len() {
+            assert!(
+                matches!(digits[i], b'0'..=b'9' | b'a'..=b'f'),
+                "a commit is 40 lowercase hex digits"
+            );
+            i += 1;
+        }
+        assert!(digits.len() == 40, "a commit is 40 lowercase hex digits");
+        Commit(hash)
+    }
+}
+
+impl fmt::Display for Commit {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.0)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Owner {
+    Merged {
+        commit: Commit,
+    },
     Rule {
         clause: &'static str,
     },
@@ -93,6 +121,7 @@ pub enum Owner {
 impl fmt::Display for Owner {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Owner::Merged { commit } => write!(f, "accepted by pallas main at {commit}"),
             Owner::Rule { clause } => write!(f, "rule: {clause}"),
             Owner::Defect { defect } => write!(f, "defect: {defect}"),
             Owner::Decision { date, words } => write!(f, "decision of {date}: {words:?}"),
@@ -928,6 +957,13 @@ mod tests {
             clause: "phase one refuses leftover bytes",
         },
     );
+    const EXTRA: Allowed = Allowed::new(
+        "extra array elements",
+        Disagreement::Accepts,
+        Owner::Merged {
+            commit: Commit::new("a8516e16bb38621eeb86b83bef0e146e6123b648"),
+        },
+    );
 
     fn refuses() -> Reference<()> {
         Reference::Refuses("Denominator cannot be zero".into())
@@ -974,6 +1010,28 @@ mod tests {
             tally.failures(),
             ["validation: class \"zero denominator\" panics 1"]
         );
+    }
+
+    #[test]
+    fn a_difference_pallas_main_accepts_names_its_commit() {
+        let outcome = judge(
+            &refuses(),
+            &Answer::<(), &str>::Accepts(()),
+            any_reason,
+            Some(EXTRA),
+        );
+        let mut tally = tally(Layer::Validation, &["generated extra"]);
+        tally.add(&whole("generated extra"), &outcome);
+        assert!(tally.failures().is_empty());
+        assert!(tally.to_string().contains(
+            "1 extra array elements (accepted by pallas main at a8516e16bb38621eeb86b83bef0e146e6123b648)"
+        ));
+    }
+
+    #[test]
+    #[should_panic(expected = "a commit is 40 lowercase hex digits")]
+    fn a_short_commit_is_refused() {
+        Commit::new("a8516e16");
     }
 
     #[test]
