@@ -1,10 +1,19 @@
-//! Decodes each Dijkstra value of `test_data/dijkstra-ledger` and compares every leaf with the ledger's reading of it.
+//! Dijkstra values decoded by pallas compared leaf by leaf with the ledger's
+//! reading of them.
 #![cfg(feature = "unstable")]
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
+mod differences;
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::panic::AssertUnwindSafe;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use ledger_oracle_judge::comparison::{
+    self, Allowance, Allowed, Answer, ComparedLayer, Coverage, Disagreement, Expected, Key, Layer,
+    Outcome, Records, Reference, Row, WholeInput, catch, cddl_pin, judge, kinds_from_env,
+};
 use pallas_codec::minicbor;
 use pallas_codec::utils::{KeepRaw, Nullable};
 use pallas_crypto::hash::Hasher;
@@ -12,39 +21,25 @@ use pallas_primitives::dijkstra as d;
 use pallas_primitives::{BigInt, PlutusData, StakeCredential};
 use serde_json::{Map, Value, json};
 
-/// A disagreement the test accepts, by kind, class and field path, with the reason it stands.
-struct Listed {
-    kind: &'static str,
-    class: &'static str,
-    path: &'static str,
-    reason: &'static str,
-}
-
-const LISTED: &[Listed] = &[Listed {
-    kind: "eb",
-    class: REFUSES,
-    path: "",
-    reason: "the pinned ledger writes eb_references as an array of pairs, and EndorserBlock reads the map the node sends over leios-fetch",
-}];
-
-/// The rules of `defs.cddl` no committed value credits, with the reason none does.
+/// The rules of `defs.cddl` no recorded value credits, with the reason none
+/// does.
 const UNCREDITED: &[(&str, &str)] = &[
     ("language", "no rule refers to it"),
     ("potential_languages", "no rule refers to it"),
     ("signkey_kes", "no rule refers to it"),
-    ("eb_references", "pallas reads no value of it, see LISTED"),
-    ("eb_reference", "pallas reads no value of it, see LISTED"),
+    (
+        "eb_references",
+        "pallas reads no value of it, see EB_AS_THE_NODE_SENDS",
+    ),
+    (
+        "eb_reference",
+        "pallas reads no value of it, see EB_AS_THE_NODE_SENDS",
+    ),
 ];
 
-const REFUSES: &str = "pallas refuses the value";
 const LACKS: &str = "pallas lacks a leaf";
 const EXTRA: &str = "pallas has an extra leaf";
 const DIFFERS: &str = "a leaf differs";
-const DUPLICATE: &str = "pallas holds a duplicate";
-const REENCODING_REFUSED: &str = "pallas refuses its own encoding";
-const REENCODING_DIFFERS: &str = "pallas encodes another value";
-
-const KINDS: [&str; 6] = ["tx", "body", "wits", "ppu", "block", "eb"];
 
 fn enc<T: minicbor::Encode<()>>(x: &T) -> Vec<u8> {
     minicbor::to_vec(x).expect("encode to a vec")
@@ -141,7 +136,8 @@ fn decimal(be: &[u8]) -> String {
     String::from_utf8(out).expect("ascii digits")
 }
 
-/// The decimal digits of the negative integer `-1 - n` for a big endian magnitude `n`.
+/// The decimal digits of the negative integer `-1 - n` for a big endian
+/// magnitude `n`.
 fn negative_decimal(be: &[u8]) -> String {
     let mut v = be.to_vec();
     let mut i = v.len();
@@ -384,7 +380,8 @@ fn donation(x: Option<&d::PositiveCoin>) -> Value {
     cb(&x.map(|coin| u64::from(**coin)).unwrap_or(0))
 }
 
-/// The fields a top level body and a sub transaction body both hold, by the ledger reading's names.
+/// The fields a top level body and a sub transaction body both hold, by the
+/// ledger reading's names.
 fn shared<'a>(
     inputs: &[d::TransactionInput],
     reference_inputs: Option<&d::NonEmptySet<d::TransactionInput>>,
@@ -566,18 +563,40 @@ fn metadata(m: Option<&d::Metadata>) -> Value {
     map_cb(m.map(|x| x.iter()))
 }
 
+/// A native script as an auxiliary data field holds it, with or without its
+/// original bytes.
+trait AsNative {
+    fn native(&self) -> &d::NativeScript;
+}
+
+impl AsNative for d::NativeScript {
+    fn native(&self) -> &d::NativeScript {
+        self
+    }
+}
+
+impl AsNative for KeepRaw<'_, d::NativeScript> {
+    fn native(&self) -> &d::NativeScript {
+        self
+    }
+}
+
+fn natives<T: AsNative>(xs: Option<&Vec<T>>) -> Value {
+    Value::Array(
+        xs.into_iter()
+            .flatten()
+            .map(|x| native(x.native()))
+            .collect(),
+    )
+}
+
 fn aux(a: &d::AuxiliaryData) -> Value {
-    let natives = |xs: Option<&Vec<d::NativeScript>>| {
-        Value::Array(
-            xs.map(|x| &x[..])
-                .unwrap_or(&[])
-                .iter()
-                .map(native)
-                .collect(),
-        )
-    };
     let (md, ns, ps) = match a {
-        d::AuxiliaryData::Shelley(md) => (metadata(Some(md)), natives(None), map([])),
+        d::AuxiliaryData::Shelley(md) => (
+            metadata(Some(md)),
+            natives::<d::NativeScript>(None),
+            map([]),
+        ),
         d::AuxiliaryData::ShelleyMa(x) => (
             metadata(Some(&x.transaction_metadata)),
             natives(x.auxiliary_scripts.as_ref()),
@@ -676,47 +695,57 @@ fn block(b: &d::Block) -> Value {
     ])
 }
 
-/// A value as pallas reads it, and the bytes pallas encodes it to.
-type Reading = Result<(Value, Vec<u8>), String>;
+/// A value as pallas reads it, the bytes pallas encodes it to and the number
+/// of bytes after it.
+type Reading = Result<(Value, Vec<u8>, usize), String>;
+
+/// Reads the first item of `bytes` and counts the bytes after it.
+fn item<'b, T: minicbor::Decode<'b, ()>>(bytes: &'b [u8]) -> Result<(T, usize), String> {
+    let mut decoder = minicbor::Decoder::new(bytes);
+    let value = decoder.decode().map_err(|e| e.to_string())?;
+    Ok((value, bytes.len() - decoder.position()))
+}
 
 fn read_tx(bytes: &[u8]) -> Reading {
-    let t: d::MempoolTransaction = minicbor::decode(bytes).map_err(|e| e.to_string())?;
-    // A mempool transaction that decodes is phase two valid, since the decoder refuses `false`.
+    let (t, leftover): (d::MempoolTransaction, _) = item(bytes)?;
+    // A mempool transaction that decodes is phase two valid, since the decoder
+    // refuses `false`.
     let dump = tx(
         &t.transaction_body,
         &t.transaction_witness_set,
         true,
         &t.auxiliary_data,
     );
-    Ok((dump, enc(&t)))
+    Ok((dump, enc(&t), leftover))
 }
 
 fn read_body(bytes: &[u8]) -> Reading {
-    let b: d::TransactionBody = minicbor::decode(bytes).map_err(|e| e.to_string())?;
+    let (b, leftover): (d::TransactionBody, _) = item(bytes)?;
     let mut dump = body(&b);
-    dump["id"] = cb(&Hasher::<256>::hash(bytes));
-    Ok((dump, enc(&b)))
+    dump["id"] = cb(&Hasher::<256>::hash(&bytes[..bytes.len() - leftover]));
+    Ok((dump, enc(&b), leftover))
 }
 
 fn read_wits(bytes: &[u8]) -> Reading {
-    let w: d::WitnessSet = minicbor::decode(bytes).map_err(|e| e.to_string())?;
-    Ok((wits(&w), enc(&w)))
+    let (w, leftover): (d::WitnessSet, _) = item(bytes)?;
+    Ok((wits(&w), enc(&w), leftover))
 }
 
 fn read_ppu(bytes: &[u8]) -> Reading {
-    let u: d::ProtocolParamUpdate = minicbor::decode(bytes).map_err(|e| e.to_string())?;
+    let (u, leftover): (d::ProtocolParamUpdate, _) = item(bytes)?;
     let again = enc(&u);
-    Ok((raw(&again), again))
+    Ok((raw(&again), again, leftover))
 }
 
 fn read_block(bytes: &[u8]) -> Reading {
-    let b: d::Block = minicbor::decode(bytes).map_err(|e| e.to_string())?;
-    Ok((block(&b), enc(&b)))
+    let (b, leftover): (d::Block, _) = item(bytes)?;
+    Ok((block(&b), enc(&b), leftover))
 }
 
 fn read_eb(bytes: &[u8]) -> Reading {
-    let e: d::EndorserBlock = minicbor::decode(bytes).map_err(|e| e.to_string())?;
-    Ok((omap(e.iter().map(|(h, n)| (cb(h), cb(n)))), enc(&e)))
+    let (e, leftover): (d::EndorserBlock, _) = item(bytes)?;
+    let dump = omap(e.iter().map(|(h, n)| (cb(h), cb(n))));
+    Ok((dump, enc(&e), leftover))
 }
 
 fn reader(kind: &str) -> fn(&[u8]) -> Reading {
@@ -727,25 +756,181 @@ fn reader(kind: &str) -> fn(&[u8]) -> Reading {
         "ppu" => read_ppu,
         "block" => read_block,
         "eb" => read_eb,
-        k => panic!("unknown kind {k}"),
+        k => panic!("the records declare class {k}, which this layer has no reader for"),
     }
 }
 
-/// Runs a reading, turning a panic into an error.
-fn guarded(read: fn(&[u8]) -> Reading, bytes: &[u8]) -> Reading {
-    match catch_unwind(AssertUnwindSafe(|| read(bytes))) {
-        Ok(r) => r,
-        Err(e) => Err(
-            match (e.downcast_ref::<&str>(), e.downcast_ref::<String>()) {
-                (Some(s), _) => format!("panic: {s}"),
-                (_, Some(s)) => format!("panic: {s}"),
-                _ => "panic".to_string(),
-            },
-        ),
+/// How a value's own encoding by pallas reads back.
+#[derive(Debug, PartialEq)]
+enum Reencoding {
+    Same,
+    Refused(String),
+    Differs(String),
+}
+
+/// A reading of one value: its normal form, the paths of the duplicates it
+/// holds, how its encoding reads back and the number of bytes after it.
+#[derive(Debug, PartialEq)]
+struct Decoded {
+    value: Normal,
+    duplicates: Vec<String>,
+    reencoding: Reencoding,
+    leftover: usize,
+}
+
+impl Decoded {
+    /// The ledger's reading of a value, as its records write it, with no
+    /// bytes after it.
+    fn of_ledger(dump: &Value) -> Decoded {
+        Decoded {
+            value: normal(dump, "", &mut Vec::new()),
+            duplicates: Vec::new(),
+            reencoding: Reencoding::Same,
+            leftover: 0,
+        }
     }
 }
 
-/// A value in the form two readings share exactly when they read the same value.
+/// Reads `bytes` as a value of `kind` with pallas and reads its encoding back.
+fn decode(kind: &str, bytes: &[u8]) -> Result<Decoded, String> {
+    let read = reader(kind);
+    let (dump, again, leftover) = read(bytes)?;
+    let mut duplicates = Vec::new();
+    let value = normal(&dump, "", &mut duplicates);
+    let reread = (again != bytes[..bytes.len() - leftover]).then(|| read(&again));
+    let reencoding = match reread {
+        None => Reencoding::Same,
+        Some(Err(e)) => Reencoding::Refused(e),
+        Some(Ok((dump, _, _))) => {
+            let back = normal(&dump, "", &mut Vec::new());
+            let mut diff = Diff::default();
+            compare(
+                Some(&without_ids(&value)),
+                Some(&without_ids(&back)),
+                "",
+                &mut diff,
+            );
+            match diff.differ.first() {
+                None => Reencoding::Same,
+                Some((_, path, detail)) => Reencoding::Differs(format!("{path}: {detail}")),
+            }
+        }
+    };
+    Ok(Decoded {
+        value,
+        duplicates,
+        reencoding,
+        leftover,
+    })
+}
+
+/// Pallas's reading of the value a recorded change was made to.
+#[derive(Debug, PartialEq)]
+enum Base {
+    Reads,
+    Refuses(String),
+    Unrecorded,
+}
+
+/// A refusal by pallas, with its reading of the value the change was made to.
+#[derive(Debug, PartialEq)]
+struct Refusal {
+    error: String,
+    base: Base,
+}
+
+/// The bytes of one record, the kind of value they are read as and the bytes
+/// of the value the record's change was made to.
+struct Encoded {
+    kind: String,
+    bytes: Vec<u8>,
+    base: Option<Vec<u8>>,
+}
+
+/// Pallas's reading of one record, a refusal with its reading of the
+/// record's base.
+fn reading(input: &Encoded) -> Result<Decoded, Refusal> {
+    let error = match decode(&input.kind, &input.bytes) {
+        Ok(decoded) => return Ok(decoded),
+        Err(error) => error,
+    };
+    let base = match &input.base {
+        None => Base::Unrecorded,
+        Some(bytes) => match catch(AssertUnwindSafe(|| reader(&input.kind)(bytes))) {
+            Ok(Ok(_)) => Base::Reads,
+            Ok(Err(e)) | Err(e) => Base::Refuses(e),
+        },
+    };
+    Err(Refusal { error, base })
+}
+
+/// Whether pallas refuses for the reference's reason, which holds when it
+/// reads the value the change was made to.
+fn same_reason(_: &str, refusal: &Refusal) -> bool {
+    refusal.base == Base::Reads
+}
+
+/// Pallas's decoding of Dijkstra values.
+struct Decoding;
+
+impl ComparedLayer for Decoding {
+    const LAYER: Layer = Layer::Decode;
+    const TIME_LIMIT: Duration = Duration::from_secs(60);
+    type Input = Encoded;
+    type Axis = WholeInput;
+    type Value = Decoded;
+    type Refusal = Refusal;
+
+    fn input(&self, row: &Row) -> Encoded {
+        let key = Key {
+            class: row.class.clone(),
+            axis: WholeInput,
+        };
+        Encoded {
+            kind: key.value_kind().to_owned(),
+            bytes: row.input.clone(),
+            base: row.base.clone(),
+        }
+    }
+
+    fn reference(&self, row: &Row) -> Expected<WholeInput, Decoded> {
+        let reference = match &row.reference {
+            Reference::Accepts(accepted) => Reference::Accepts(Decoded::of_ledger(&accepted.dump)),
+            Reference::Refuses(reason) => Reference::Refuses(reason.clone()),
+        };
+        Expected::one(WholeInput, reference)
+    }
+
+    fn run(&self, input: &Encoded) -> Vec<(WholeInput, Result<Decoded, Refusal>)> {
+        vec![(WholeInput, reading(input))]
+    }
+
+    fn same_reason(&self, reason: &str, refusal: &Refusal) -> bool {
+        same_reason(reason, refusal)
+    }
+
+    fn allowance(&self, _row: &Row, key: &Key<WholeInput>) -> Option<Allowance<Decoded, Refusal>> {
+        differences::LIST
+            .iter()
+            .find(|(class, _)| *class == key.class)
+            .map(|(_, a)| Allowance {
+                allowed: a.allowed,
+                shown: a.shown,
+            })
+    }
+
+    fn detail(
+        &self,
+        row: &Row,
+        reference: &Reference<Decoded>,
+        answer: &Answer<Decoded, Refusal>,
+    ) -> String {
+        difference(row, reference, answer)
+    }
+}
+
+/// A value in the form two readings share exactly when they read the same
+/// value.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Normal {
     Null,
@@ -768,7 +953,8 @@ enum Normal {
     Unreadable(String),
 }
 
-/// A CBOR reader that ignores the encoding choices that leave the value unchanged.
+/// A CBOR reader that ignores the encoding choices that leave the value
+/// unchanged.
 struct Cbor<'a> {
     b: &'a [u8],
     p: usize,
@@ -898,7 +1084,8 @@ fn gcd(a: u128, b: u128) -> u128 {
     if b == 0 { a } else { gcd(b, a % b) }
 }
 
-/// The value of a tagged item, with set tags dropped, bignums as integers and rationals reduced.
+/// The value of a tagged item, with set tags dropped, bignums as integers and
+/// rationals reduced.
 fn tagged_value(tag: u64, inner: Normal) -> Normal {
     match (tag, inner) {
         (258, inner) => inner,
@@ -936,7 +1123,8 @@ fn cbor_hex(hexstr: &str) -> Normal {
     }
 }
 
-/// The normal form of a reading, recording the path of each duplicate a set or map removes.
+/// The normal form of a reading, recording the path of each duplicate a set or
+/// map removes.
 fn normal(v: &Value, path: &str, dups: &mut Vec<String>) -> Normal {
     match v {
         Value::Object(m) if m.len() == 1 && m.contains_key("cbor") => {
@@ -1010,7 +1198,8 @@ fn elements(v: &Value, path: &str, dups: &mut Vec<String>) -> Vec<Normal> {
         .collect()
 }
 
-/// The value without its transaction ids, which name the bytes rather than the value.
+/// The value without its transaction ids, which name the bytes rather than the
+/// value.
 fn without_ids(v: &Normal) -> Normal {
     match v {
         Normal::Record(m) => Normal::Record(
@@ -1029,7 +1218,8 @@ fn without_ids(v: &Normal) -> Normal {
     }
 }
 
-/// The leaves of two normal forms that agree, and the paths and values of those that differ.
+/// The leaves of two normal forms that agree, and the paths and values of those
+/// that differ.
 #[derive(Default)]
 struct Diff {
     agree: usize,
@@ -1052,13 +1242,14 @@ fn leaves(v: &Normal) -> usize {
 fn short(v: &Normal) -> String {
     let s = format!("{v:?}");
     if s.len() > 160 {
-        format!("{}...", &s[..s.floor_char_boundary(160)])
+        format!("{}...", s.chars().take(160).collect::<String>())
     } else {
         s
     }
 }
 
-/// The path segment naming a map key or set element: a small integer by its value, anything else by a short hash.
+/// The path segment naming a map key or set element: a small integer by its
+/// value, anything else by a short hash.
 fn segment(k: &Normal) -> String {
     match k {
         Normal::Int(s) if s.len() < 4 => format!("<{s}>"),
@@ -1069,26 +1260,6 @@ fn segment(k: &Normal) -> String {
             format!("{{{:012x}}}", h.finish() & 0xffff_ffff_ffff)
         }
     }
-}
-
-/// The path with collection positions and keys replaced, so it names a field rather than one value.
-fn generic(path: &str) -> String {
-    let mut out = String::new();
-    let mut chars = path.chars();
-    while let Some(ch) = chars.next() {
-        match ch {
-            '[' => {
-                chars.by_ref().find(|c| *c == ']');
-                out.push_str("[]");
-            }
-            '{' => {
-                chars.by_ref().find(|c| *c == '}');
-                out.push_str("{}");
-            }
-            c => out.push(c),
-        }
-    }
-    out
 }
 
 fn compare(ledger: Option<&Normal>, pallas: Option<&Normal>, path: &str, out: &mut Diff) {
@@ -1143,33 +1314,50 @@ fn compare(ledger: Option<&Normal>, pallas: Option<&Normal>, path: &str, out: &m
     }
 }
 
-struct Disagreement {
-    kind: &'static str,
-    source: String,
-    i: u64,
-    class: &'static str,
-    path: String,
-    detail: String,
-}
-
-#[derive(Default)]
-struct Tally {
-    values: usize,
-    read: usize,
-    reencoded: usize,
-    agree: usize,
-    disagreements: Vec<Disagreement>,
-    credit: BTreeMap<String, usize>,
-}
-
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
 }
 
-/// The rule names of `defs.cddl`, generic rules by the name before their parameters.
-fn rule_names() -> Vec<String> {
-    let cddl = std::fs::read_to_string(root().join("pallas-primitives/src/dijkstra/defs.cddl"))
-        .expect("defs.cddl");
+fn read(path: &str) -> String {
+    std::fs::read_to_string(root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+/// One line naming where pallas's answer for a row differs from the ledger's.
+fn difference(
+    row: &Row,
+    reference: &Reference<Decoded>,
+    answer: &Answer<Decoded, Refusal>,
+) -> String {
+    let mut at = format!("{} {}", row.class, row.variant.as_deref().unwrap_or(""));
+    if let (Some(site), Some(rule)) = (&row.site, &row.mutated) {
+        at.push_str(&format!(" ({rule} at {site})"));
+    }
+    match (reference, answer) {
+        (Reference::Accepts(want), Answer::Accepts(got)) => {
+            let mut diff = Diff::default();
+            compare(Some(&want.value), Some(&got.value), "", &mut diff);
+            match diff.differ.first() {
+                Some((class, path, detail)) => format!("{at}: {class} at {path}: {detail}"),
+                None => format!(
+                    "{at}: duplicates {:?}, reencoding {:?}, {} bytes after it",
+                    got.duplicates, got.reencoding, got.leftover
+                ),
+            }
+        }
+        (_, Answer::Refuses(Refusal { error, base })) => {
+            format!("{at}: pallas refuses: {error}, its base: {base:?}")
+        }
+        (_, Answer::Panics(m)) => format!("{at}: pallas panics: {m}"),
+        (Reference::Refuses(r), Answer::Accepts(_)) => {
+            let r: String = r.chars().take(160).collect();
+            format!("{at}: the ledger refuses ({r}) and pallas accepts")
+        }
+    }
+}
+
+/// The rule names of a CDDL text, generic rules by the name before their
+/// parameters.
+fn rule_names(cddl: &str) -> Vec<String> {
     cddl.lines()
         .filter_map(|line| {
             let name: String = line
@@ -1186,181 +1374,97 @@ fn rule_names() -> Vec<String> {
         .collect()
 }
 
-/// Compares one vector with pallas, crediting its rules when pallas reads it as the ledger does.
-fn check(kind: &'static str, line: &str, tally: &mut Tally) {
-    let v: Value = serde_json::from_str(line).expect("vector line");
-    let bytes = hex::decode(v["hex"].as_str().expect("hex")).expect("hex digits");
-    let source = v["source"].as_str().unwrap_or_default().to_string();
-    let i = v["i"].as_u64().unwrap_or_default();
-    let mut found = Vec::new();
-    let mut dis = |class, path: String, detail: String| {
-        found.push(Disagreement {
-            kind,
-            source: source.clone(),
-            i,
-            class,
-            path,
-            detail,
-        })
-    };
-    let read = reader(kind);
-    let (dump, again) = match guarded(read, &bytes) {
-        Ok(x) => x,
-        Err(e) => {
-            dis(REFUSES, String::new(), e);
-            tally.disagreements.extend(found);
-            return;
-        }
-    };
-    let mut ignored = Vec::new();
-    let ledger = normal(&v["ledger"], "", &mut ignored);
-    let mut dups = Vec::new();
-    let ours = normal(&dump, "", &mut dups);
-    for path in dups {
-        dis(DUPLICATE, generic(&path), path);
-    }
-    let mut diff = Diff::default();
-    compare(Some(&ledger), Some(&ours), "", &mut diff);
-    for (class, path, detail) in diff.differ {
-        dis(class, generic(&path), format!("{path}: {detail}"));
-    }
-    if again != bytes {
-        tally.reencoded += 1;
-        match guarded(read, &again) {
-            Err(e) => dis(REENCODING_REFUSED, String::new(), e),
-            Ok((dump, _)) => {
-                let mut redump = Diff::default();
-                let again = normal(&dump, "", &mut Vec::new());
-                compare(
-                    Some(&without_ids(&ours)),
-                    Some(&without_ids(&again)),
-                    "",
-                    &mut redump,
-                );
-                if let Some((_, path, detail)) = redump.differ.first() {
-                    dis(
-                        REENCODING_DIFFERS,
-                        generic(path),
-                        format!("{path}: {detail}"),
-                    );
-                }
-            }
-        }
-    }
-    tally.read += 1;
-    tally.agree += diff.agree;
-    if found.is_empty() {
-        for rule in v["rules"].as_array().into_iter().flatten() {
-            *tally
-                .credit
-                .entry(rule.as_str().unwrap_or_default().to_string())
-                .or_default() += 1;
-        }
-    }
-    tally.disagreements.extend(found);
-}
-
-fn run() {
-    let rules = rule_names();
-    let mut tally = Tally::default();
-    let dir = root().join("test_data/dijkstra-ledger");
-    for kind in KINDS {
-        let text = std::fs::read_to_string(dir.join(format!("{kind}.jsonl"))).expect("vector file");
-        let before = (
-            tally.values,
-            tally.read,
-            tally.reencoded,
-            tally.agree,
-            tally.disagreements.len(),
-        );
-        for line in text.lines().filter(|l| !l.trim().is_empty()) {
-            tally.values += 1;
-            check(kind, line, &mut tally);
-        }
-        println!(
-            "{kind}: values {}, read by pallas {}, encoded to other bytes {}, leaves agree {}, disagreements {}",
-            tally.values - before.0,
-            tally.read - before.1,
-            tally.reencoded - before.2,
-            tally.agree - before.3,
-            tally.disagreements.len() - before.4,
-        );
-    }
-
+/// The failures of a rule credit, against the rules `defs.cddl` defines and the
+/// ones listed as uncredited, in a run of every kind.
+fn credit_failures(
+    rules: &[String],
+    credit: &BTreeMap<String, usize>,
+    uncredited: &[(&str, &str)],
+    kinds: &[String],
+) -> Vec<String> {
     let mut failures = Vec::new();
-    let mut matched = vec![0usize; LISTED.len()];
-    for d in &tally.disagreements {
-        let at = LISTED
-            .iter()
-            .position(|l| l.kind == d.kind && l.class == d.class && l.path == d.path);
-        match at {
-            Some(at) => matched[at] += 1,
-            None => failures.push(format!(
-                "{} {} {}: {} at {}: {}",
-                d.kind, d.source, d.i, d.class, d.path, d.detail
-            )),
-        }
+    if !kinds.is_empty() {
+        return failures;
     }
-    for (l, n) in LISTED.iter().zip(&matched) {
-        println!(
-            "listed {n}: {} {} {}: {}",
-            l.kind, l.class, l.path, l.reason
-        );
-        if *n == 0 {
-            failures.push(format!(
-                "listed disagreement matches no value: {} {}",
-                l.kind, l.class
-            ));
-        }
-    }
-
-    let names: BTreeSet<&str> = rules.iter().map(String::as_str).collect();
-    for name in tally.credit.keys() {
-        if !names.contains(name.as_str()) {
-            failures.push(format!(
-                "a vector credits {name}, which defs.cddl does not define"
-            ));
-        }
-    }
-    let counts: Vec<String> = rules
-        .iter()
-        .map(|r| format!("{r}={}", tally.credit.get(r).copied().unwrap_or(0)))
-        .collect();
-    println!("rules {}: {}", rules.len(), counts.join(" "));
-    for r in &rules {
-        let credited = tally.credit.get(r).copied().unwrap_or(0) > 0;
-        let listed = UNCREDITED.iter().any(|(name, _)| name == r);
+    for rule in rules {
+        let credited = credit.get(rule).is_some_and(|n| *n > 0);
+        let listed = uncredited.iter().any(|(name, _)| name == rule);
         match (credited, listed) {
-            (false, false) => failures.push(format!("no value credits {r}")),
-            (true, true) => failures.push(format!("{r} is credited, so it leaves UNCREDITED")),
+            (false, false) => failures.push(format!("no value credits {rule}")),
+            (true, true) => failures.push(format!("{rule} is credited, so it leaves UNCREDITED")),
             _ => {}
         }
     }
-    for (name, _) in UNCREDITED {
-        if !names.contains(name) {
-            failures.push(format!(
-                "UNCREDITED names {name}, which defs.cddl does not define"
-            ));
+    for name in credit.keys().filter(|n| !rules.contains(n)) {
+        failures.push(format!(
+            "a value credits {name}, which defs.cddl does not define"
+        ));
+    }
+    for (name, _) in uncredited
+        .iter()
+        .filter(|(n, _)| !rules.iter().any(|r| r == n))
+    {
+        failures.push(format!(
+            "UNCREDITED names {name}, which defs.cddl does not define"
+        ));
+    }
+    failures
+}
+
+fn run() {
+    let cddl = read("pallas-primitives/src/dijkstra/defs.cddl");
+    let pin = cddl_pin(&cddl).expect("defs.cddl names no ledger commit");
+    let dir = root().join("test_data/ledger-records").join(pin);
+    let records = Records::read_dir(&dir, Layer::Decode).unwrap_or_else(|e| panic!("{e}"));
+    let kinds = kinds_from_env();
+    let judged = comparison::compare(&Arc::new(Decoding), &records, &kinds);
+    let mut examples = BTreeMap::new();
+    let mut credit = BTreeMap::new();
+    for j in &judged.judgements {
+        if j.outcome == Outcome::Agree {
+            for rule in &j.row.rules {
+                *credit.entry(rule.clone()).or_insert(0) += 1;
+            }
+        } else {
+            examples
+                .entry((j.row.class.clone(), j.row.mutated.clone()))
+                .or_insert(&j.detail);
         }
     }
-    let credited = rules
+    let rules = rule_names(&cddl);
+    let counts: Vec<String> = rules
         .iter()
-        .filter(|r| tally.credit.contains_key(*r))
-        .count();
+        .map(|r| format!("{r}={}", credit.get(r).copied().unwrap_or(0)))
+        .collect();
+    let coverage = Coverage::new(Layer::Decode, records.targets(), records.rows());
+    println!("records: {}", records.generator());
+    println!("{judged}");
+    print!("{coverage}");
+    println!("rules {}: {}", rules.len(), counts.join(" "));
     println!(
-        "values {}, read by pallas {}, leaves agree {}, rules credited {credited} of {}, listed disagreements {}, failures {}",
-        tally.values,
-        tally.read,
-        tally.agree,
+        "rules credited {} of {}{}",
+        rules.iter().filter(|r| credit.contains_key(*r)).count(),
         rules.len(),
-        matched.iter().sum::<usize>(),
-        failures.len(),
+        if kinds.is_empty() {
+            ""
+        } else {
+            ", not checked in a run of the given kinds only"
+        }
     );
+    examples.values().for_each(|e| println!("{e}"));
+    let mut failures = judged.failures();
+    failures.extend(coverage.failures());
+    failures.extend(credit_failures(&rules, &credit, UNCREDITED, &kinds));
+    let listed: Vec<(&str, Allowed)> = differences::LIST
+        .iter()
+        .map(|(class, a)| (*class, a.allowed))
+        .collect();
+    failures.extend(judged.tally.unused(&listed, records.classes()));
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 #[test]
-fn ledger_vectors_read_as_the_ledger_reads_them() {
+fn pallas_decodes_what_the_ledger_writes() {
     let outcome = std::thread::Builder::new()
         .stack_size(1 << 28)
         .spawn(run)
@@ -1369,6 +1473,103 @@ fn ledger_vectors_read_as_the_ledger_reads_them() {
     if let Err(e) = outcome {
         std::panic::resume_unwind(e);
     }
+}
+
+fn refused_change(input: &[u8], base: Option<&[u8]>) -> Outcome {
+    let input = Encoded {
+        kind: "wits".into(),
+        bytes: input.to_vec(),
+        base: base.map(<[u8]>::to_vec),
+    };
+    let answer = match reading(&input) {
+        Ok(decoded) => Answer::Accepts(decoded),
+        Err(refusal) => Answer::Refuses(refusal),
+    };
+    judge(
+        &Reference::Refuses("unknown tag".into()),
+        &answer,
+        same_reason,
+        None,
+    )
+}
+
+#[test]
+fn the_bytes_after_a_value_are_counted() {
+    let leftover = |hex: &str| {
+        let bytes: Vec<u8> = (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+            .collect();
+        decode("wits", &bytes).map(|d| d.leftover)
+    };
+    assert_eq!(leftover("a0"), Ok(0));
+    assert_eq!(leftover("a000"), Ok(1));
+    assert_eq!(leftover("a0a0ff"), Ok(2));
+}
+
+#[test]
+fn a_refused_change_to_a_value_pallas_reads_agrees() {
+    assert_eq!(refused_change(&[0xff], Some(&[0xa0])), Outcome::Agree);
+}
+
+#[test]
+fn a_refused_change_to_a_value_pallas_refuses_disagrees() {
+    assert_eq!(
+        refused_change(&[0xff], Some(&[0xff])),
+        Outcome::Disagree(Disagreement::OtherReason)
+    );
+    assert_eq!(
+        refused_change(&[0xff], None),
+        Outcome::Disagree(Disagreement::OtherReason)
+    );
+}
+
+#[test]
+fn rules_credited_and_listed_as_defs_names_them_pass() {
+    let rules = ["coin", "eb_reference", "language"].map(String::from);
+    let credit = BTreeMap::from([("coin".to_string(), 2)]);
+    let uncredited = [("eb_reference", "a reason"), ("language", "a reason")];
+    assert_eq!(
+        credit_failures(&rules, &credit, &uncredited, &[]),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn rule_credit_is_judged_only_in_a_run_of_every_kind() {
+    let rules = ["coin"].map(String::from);
+    let credit = BTreeMap::new();
+    assert_eq!(
+        credit_failures(&rules, &credit, &[], &[]),
+        ["no value credits coin"]
+    );
+    assert_eq!(
+        credit_failures(&rules, &credit, &[], &["block".to_string()]),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn rules_credited_or_listed_against_defs_fail() {
+    let rules = ["coin", "eb_reference", "language"].map(String::from);
+    let credit = BTreeMap::from([("eb_reference".to_string(), 1), ("nonce".to_string(), 1)]);
+    let uncredited = [("eb_reference", "a reason"), ("signkey_kes", "a reason")];
+    assert_eq!(
+        credit_failures(&rules, &credit, &uncredited, &[]),
+        [
+            "no value credits coin",
+            "eb_reference is credited, so it leaves UNCREDITED",
+            "no value credits language",
+            "a value credits nonce, which defs.cddl does not define",
+            "UNCREDITED names signkey_kes, which defs.cddl does not define",
+        ]
+    );
+}
+
+#[test]
+fn rule_names_are_read_from_definitions() {
+    let cddl = "; a comment\nblock = [header]\nnonempty_set<a0> = #6.258([+ a0])\n  foo = 1\nhash32 = bytes .size 32\n";
+    assert_eq!(rule_names(cddl), ["block", "nonempty_set", "hash32"]);
 }
 
 #[test]
