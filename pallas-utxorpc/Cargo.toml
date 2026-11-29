@@ -59,6 +59,7 @@ unstable = [
 
 [dev-dependencies]
 hex.workspace = true
+ledger-oracle-judge.workspace = true
 serde_json.workspace = true
 pretty_assertions = "1.4.0"
 prost = "0.13"
