@@ -31,6 +31,8 @@ tokio = { version = "1", features = [
 tracing.workspace = true
 
 [dev-dependencies]
+ledger-oracle-judge = { git = "https://github.com/geofflittle/dolos", rev = "ef62540d64ce76e114a1460c6f7e1980249b303a" }
+serde_json.workspace = true
 tracing-subscriber = "0.3.16"
 tokio = { version = "1", features = ["full", "test-util"] }
 
