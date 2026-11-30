@@ -1,0 +1,238 @@
+{
+    "auxiliary scripts": null,
+    "certificates": null,
+    "collateral inputs": [],
+    "currentTreasuryValue": null,
+    "datums": [],
+    "era": "Dijkstra",
+    "fee": "1000000 Lovelace",
+    "governance actions": [
+        {
+            "anchor": {
+                "dataHash": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+                "url": "https://example.com/proposal.json"
+            },
+            "deposit": 100000000000,
+            "governance action": {
+                "contents": [
+                    {
+                        "govActionIx": 1,
+                        "txId": "e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2"
+                    },
+                    [
+                        {
+                            "scriptHash": "f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2"
+                        },
+                        {
+                            "keyHash": "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
+                        }
+                    ],
+                    {
+                        "keyHash-f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3": 300,
+                        "scriptHash-f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4": 400
+                    },
+                    {
+                        "denominator": 3,
+                        "numerator": 2
+                    }
+                ],
+                "tag": "UpdateCommittee"
+            },
+            "return address": {
+                "credential": {
+                    "keyHash": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+                },
+                "network": "Testnet"
+            }
+        },
+        {
+            "anchor": {
+                "dataHash": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+                "url": "https://example.com/proposal.json"
+            },
+            "deposit": 100000000000,
+            "governance action": {
+                "contents": [
+                    {
+                        "govActionIx": 2,
+                        "txId": "e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3"
+                    },
+                    {
+                        "anchor": {
+                            "dataHash": "a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+                            "url": "https://example.com/constitution.txt"
+                        },
+                        "script": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+                    }
+                ],
+                "tag": "NewConstitution"
+            },
+            "return address": {
+                "credential": {
+                    "keyHash": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+                },
+                "network": "Testnet"
+            }
+        },
+        {
+            "anchor": {
+                "dataHash": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+                "url": "https://example.com/proposal.json"
+            },
+            "deposit": 100000000000,
+            "governance action": {
+                "contents": [
+                    {
+                        "govActionIx": 3,
+                        "txId": "e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4"
+                    },
+                    {
+                        "major": 12,
+                        "minor": 1
+                    }
+                ],
+                "tag": "HardForkInitiation"
+            },
+            "return address": {
+                "credential": {
+                    "keyHash": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+                },
+                "network": "Testnet"
+            }
+        },
+        {
+            "anchor": {
+                "dataHash": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+                "url": "https://example.com/proposal.json"
+            },
+            "deposit": 100000000000,
+            "governance action": {
+                "tag": "InfoAction"
+            },
+            "return address": {
+                "credential": {
+                    "keyHash": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+                },
+                "network": "Testnet"
+            }
+        },
+        {
+            "anchor": {
+                "dataHash": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+                "url": "https://example.com/proposal.json"
+            },
+            "deposit": 100000000000,
+            "governance action": {
+                "contents": {
+                    "govActionIx": 0,
+                    "txId": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1"
+                },
+                "tag": "NoConfidence"
+            },
+            "return address": {
+                "credential": {
+                    "keyHash": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+                },
+                "network": "Testnet"
+            }
+        },
+        {
+            "anchor": {
+                "dataHash": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+                "url": "https://example.com/proposal.json"
+            },
+            "deposit": 100000000000,
+            "governance action": {
+                "contents": [
+                    {
+                        "govActionIx": 4,
+                        "txId": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5"
+                    },
+                    {
+                        "maxEndorserBlockTxsSize": 4096
+                    },
+                    "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+                ],
+                "tag": "ParameterChange"
+            },
+            "return address": {
+                "credential": {
+                    "keyHash": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+                },
+                "network": "Testnet"
+            }
+        },
+        {
+            "anchor": {
+                "dataHash": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+                "url": "https://example.com/proposal.json"
+            },
+            "deposit": 100000000000,
+            "governance action": {
+                "contents": [
+                    [
+                        [
+                            {
+                                "credential": {
+                                    "scriptHash": "dc4925d681c10637a11bda2e169bbdda92123b702e47dadf6eefeb4c"
+                                },
+                                "network": "Testnet"
+                            },
+                            2000000
+                        ],
+                        [
+                            {
+                                "credential": {
+                                    "keyHash": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+                                },
+                                "network": "Testnet"
+                            },
+                            1000000
+                        ]
+                    ],
+                    "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+                ],
+                "tag": "TreasuryWithdrawals"
+            },
+            "return address": {
+                "credential": {
+                    "keyHash": "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
+                },
+                "network": "Testnet"
+            }
+        }
+    ],
+    "inputs": [
+        "0101010101010101010101010101010101010101010101010101010101010101#0"
+    ],
+    "metadata": null,
+    "mint": null,
+    "outputs": [
+        {
+            "address": "addr_test1wqg8c03gjf3lt9l072663demfas6yhsejgvgjfxq5lvl6zg60yk75",
+            "address era": "Shelley",
+            "amount": {
+                "lovelace": 5000000
+            },
+            "datum": null,
+            "network": "Testnet",
+            "payment credential script hash": "107c3e289263f597eff2b5a8b73b4f61a25e1992188924c0a7d9fd09",
+            "reference script": null,
+            "stake reference": null
+        }
+    ],
+    "redeemers": [],
+    "reference inputs": [],
+    "required signers (payment key hashes needed for scripts)": null,
+    "return collateral": null,
+    "scripts": [],
+    "total collateral": null,
+    "treasuryDonation": 0,
+    "validity range": {
+        "lower bound": null,
+        "upper bound": null
+    },
+    "voters": {},
+    "withdrawals": null,
+    "witnesses": []
+}
