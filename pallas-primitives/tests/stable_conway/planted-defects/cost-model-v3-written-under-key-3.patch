@@ -1,3 +1,9 @@
+rule cost_models: 104 of 126 samples differ from the snapshot
+rule gov_action: 47 of 2472 samples differ from the snapshot
+rule proposal_procedure: 11 of 506 samples differ from the snapshot
+rule proposal_procedures: 81 of 510 samples differ from the snapshot
+rule protocol_param_update: 81 of 545 samples differ from the snapshot
+stable conway: 324 of 43434 samples differ from the snapshot
 diff --git a/pallas-primitives/src/conway/model.rs b/pallas-primitives/src/conway/model.rs
 index 8a261401c..5230b7ee2 100644
 --- a/pallas-primitives/src/conway/model.rs
