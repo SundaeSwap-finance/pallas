@@ -1,3 +1,11 @@
+mapping: class "top-witness first v1 sub 0 output 0 bytes" disagrees (values) 10
+mapping: class "top-witness first v1 sub 0 output 0 payload" disagrees (values) 10
+mapping: class "top-witness first v1alpha sub 0 output 0 payload" disagrees (values) 10
+mapping: class "top-witness first v1beta sub 0 output 0 payload" disagrees (values) 10
+mapping: class "top-witness later v1 sub 1 output 0 bytes" disagrees (values) 10
+mapping: class "top-witness later v1 sub 1 output 0 payload" disagrees (values) 10
+mapping: class "top-witness later v1alpha sub 1 output 0 payload" disagrees (values) 10
+mapping: class "top-witness later v1beta sub 1 output 0 payload" disagrees (values) 10
 diff --git a/pallas-utxorpc/src/v1/mod.rs b/pallas-utxorpc/src/v1/mod.rs
 index 13b5de4f3..b8aee7d9f 100644
 --- a/pallas-utxorpc/src/v1/mod.rs
