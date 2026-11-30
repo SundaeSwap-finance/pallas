@@ -1,3 +1,6 @@
+decode: class "body rational-tag" disagrees (accepts) 3
+decode: class "ppu rational-tag" disagrees (accepts) 27
+decode: class "ppu zap" disagrees (accepts) 1
 diff --git a/pallas-primitives/src/dijkstra/model.rs b/pallas-primitives/src/dijkstra/model.rs
 index ba3fe616d..7941f2c54 100644
 --- a/pallas-primitives/src/dijkstra/model.rs
