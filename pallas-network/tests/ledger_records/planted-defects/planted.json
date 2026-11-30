@@ -1,0 +1,9 @@
+[
+  {
+    "planted": "networking-datum-hash-flipped",
+    "expected": [
+      "networking: class \"conway-utxo datum-hash\" disagrees (values) 10",
+      "networking: class \"dijkstra-utxo datum-hash\" disagrees (values) 10"
+    ]
+  }
+]
