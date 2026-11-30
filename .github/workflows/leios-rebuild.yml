@@ -22,6 +22,8 @@ env:
 jobs:
   rebuild:
     name: Rebuild on upstream main
+    # The leios-musashi line is kept current only in this repository.
+    if: github.repository == 'SundaeSwap-finance/pallas'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
