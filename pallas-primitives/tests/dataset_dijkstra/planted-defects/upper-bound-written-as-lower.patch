@@ -1,0 +1,14 @@
+diff --git a/pallas-primitives/src/dijkstra/model.rs b/pallas-primitives/src/dijkstra/model.rs
+index ba3fe616d..e48144736 100644
+--- a/pallas-primitives/src/dijkstra/model.rs
++++ b/pallas-primitives/src/dijkstra/model.rs
+@@ -1706,8 +1706,8 @@ impl<C> minicbor::Encode<C> for AccountBalanceInterval {
+             }
+             AccountBalanceInterval::UpperBound(u) => {
+                 e.array(2)?;
+-                e.null()?;
+                 e.encode_with(u, ctx)?;
++                e.null()?;
+             }
+             AccountBalanceInterval::Exact(c) => {
+                 e.encode_with(c, ctx)?;
