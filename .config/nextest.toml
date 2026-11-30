@@ -6,7 +6,7 @@ small = { max-threads = "num-cpus" }
 medium = { max-threads = "num-cpus" }
 large = { max-threads = "num-cpus" }
 
-# The count per rule of samples a dataset comparison judges shows in every run.
+# The dataset and snapshot comparisons print their sample counts per rule in every run.
 [[profile.default.overrides]]
 filter = '''
     (binary_id(pallas-primitives::dataset_conway) & test(=pallas_reads_the_conway_dataset_as_the_ledger_does))
