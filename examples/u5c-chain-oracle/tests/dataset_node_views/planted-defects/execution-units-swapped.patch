@@ -1,0 +1,20 @@
+redeemers differs in 4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a
+redeemers differs in 79d792eaddf49c8dedd72025666bae09f7ea1708cb42e3361b1d4b65647ec734
+redeemers differs in d390d607d12ca6a69967679c21b3d2e84915be6926d1a5257477e7d1d95aea20
+redeemers differs in dfbeca532c2de9a8d914df1f641647b26bb61f8ce213f212aefb653bd1424ffa
+redeemers differs in e094d4e90423ec4695bbfe3d3e9a3eb4398105bcc4f13107590ba94ca47bed1d
+diff --git a/pallas-utxorpc/src/shared.rs b/pallas-utxorpc/src/shared.rs
+index 83a2bfdd..62586b2c 100644
+--- a/pallas-utxorpc/src/shared.rs
++++ b/pallas-utxorpc/src/shared.rs
+@@ -194,8 +194,8 @@ macro_rules! impl_cardano_mapper_shared {
+                     payload: self.map_plutus_datum(x.data()).into(),
+                     index: x.index(),
+                     ex_units: Some(u5c::ExUnits {
+-                        steps: x.ex_units().steps,
+-                        memory: x.ex_units().mem,
++                        steps: x.ex_units().mem,
++                        memory: x.ex_units().steps,
+                     }),
+                     original_cbor: original_cbor.into(),
+                 }

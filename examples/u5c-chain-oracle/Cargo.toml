@@ -16,6 +16,8 @@ pallas-primitives = { workspace = true, features = ["unstable"] }
 pallas-traverse = { workspace = true, features = ["unstable"] }
 pallas-utxorpc = { workspace = true, features = ["unstable"] }
 pallas-validate = { workspace = true, features = ["unstable"] }
+base64 = "0.22.0"
+cddl = "=0.10.6"
 chrono = { workspace = true }
 flate2 = "1"
 hex.workspace = true
