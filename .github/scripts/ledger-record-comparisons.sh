@@ -6,13 +6,13 @@ fail() {
   exit 1
 }
 
-# Sets comparisons to the directories of the ledger record, dataset and snapshot comparison tests and fails unless each holds its planted defect list.
+# Sets comparisons to the directories of the ledger record, dataset and snapshot comparison tests and fails unless each holds a planted defect and every planted defect is in one of them.
 list_comparisons() {
-  local tested listed
+  local tested planted
   tested=$(git ls-files '*/tests/ledger_records/main.rs' '*/tests/dataset_*/main.rs' '*/tests/stable_*/main.rs' | sed 's,/main\.rs$,,' | sort)
-  listed=$(git ls-files '*/planted-defects/planted.json' | sed 's,/planted-defects/planted\.json$,,' | sort)
+  planted=$(git ls-files '*/planted-defects/*.patch' | sed 's,/planted-defects/[^/]*\.patch$,,' | sort -u)
   [[ -n $tested ]] || fail "no comparison is in the tree"
-  [[ $tested == "$listed" ]] \
-    || fail "comparisons are in [$(paste -sd' ' <<< "$tested")] and planted defect lists in [$(paste -sd' ' <<< "$listed")]"
+  [[ $tested == "$planted" ]] \
+    || fail "comparisons are in [$(paste -sd' ' <<< "$tested")] and planted defects in [$(paste -sd' ' <<< "$planted")]"
   mapfile -t comparisons <<< "$tested"
 }
