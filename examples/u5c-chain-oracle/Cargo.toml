@@ -12,13 +12,29 @@ release = false
 pallas-addresses.workspace = true
 pallas-codec.workspace = true
 pallas-crypto.workspace = true
-pallas-primitives = { workspace = true, features = ["unstable"] }
-pallas-traverse = { workspace = true, features = ["unstable"] }
-pallas-utxorpc = { workspace = true, features = ["unstable"] }
-pallas-validate = { workspace = true, features = ["unstable"] }
+pallas-primitives.workspace = true
+pallas-traverse.workspace = true
+pallas-utxorpc.workspace = true
+pallas-validate.workspace = true
 base64 = "0.22.0"
 cddl = "=0.10.6"
 chrono = { workspace = true }
 flate2 = "1"
 hex.workspace = true
 serde_json.workspace = true
+
+# The oracle reads Dijkstra blocks, which the pallas crates hold behind their
+# unstable feature. It turns that feature on only through its own, so a build
+# of the workspace that does not name it builds them without it.
+[features]
+unstable = [
+  "pallas-primitives/unstable",
+  "pallas-traverse/unstable",
+  "pallas-utxorpc/unstable",
+  "pallas-validate/unstable",
+]
+
+[[bin]]
+name = "u5c-chain-oracle"
+path = "src/main.rs"
+required-features = ["unstable"]

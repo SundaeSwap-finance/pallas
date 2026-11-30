@@ -1,3 +1,5 @@
+#![cfg(feature = "unstable")]
+
 use serde_json::json;
 use u5c_chain_oracle::model::RefScript;
 use u5c_chain_oracle::node;
