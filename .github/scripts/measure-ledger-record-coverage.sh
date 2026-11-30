@@ -2,19 +2,13 @@
 # Runs the ledger record comparisons under cargo llvm-cov and writes the branch coverage of the pallas sources they reach into a directory as lcov, HTML and a summary.
 # Usage: bash .github/scripts/measure-ledger-record-coverage.sh <output dir>, with a nightly toolchain, its llvm-tools-preview and cargo-llvm-cov.
 set -euo pipefail
-
-fail() {
-  echo "::error::$*"
-  exit 1
-}
+. "$(dirname "${BASH_SOURCE[0]}")/ledger-record-comparisons.sh"
 
 [[ $# -eq 1 ]] || fail "usage: bash .github/scripts/measure-ledger-record-coverage.sh <output dir>"
 out=$(realpath -m "$1")
 cd "$(git rev-parse --show-toplevel)"
 
-mapfile -t comparisons < <(git ls-files '*/tests/ledger_records/main.rs')
-(( ${#comparisons[@]} > 0 )) || fail "no ledger record comparison is in the tree"
-crates=("${comparisons[@]%%/*}")
+list_ledger_record_comparisons
 packages=()
 for crate in "${crates[@]}"; do
   packages+=(-p "$crate")
