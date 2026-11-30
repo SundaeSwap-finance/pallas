@@ -10,10 +10,14 @@ failure_lines() {
 }
 
 # Runs the comparison in directory $1 into file $2 and prints the exit code of nextest.
+# A comparison named stable_* reads a build without unstable.
 run_comparison() {
-  local rc=0
+  local features=(--features unstable) rc=0
+  if [[ ${1##*/} == stable_* ]]; then
+    features=()
+  fi
   RUST_BACKTRACE=0 cargo nextest run --no-fail-fast --no-tests fail --run-ignored all --color never --no-capture \
-    -p "${1%%/tests/*}" --features unstable --test "${1##*/}" > "$2" 2>&1 || rc=$?
+    -p "${1%%/tests/*}" "${features[@]}" --test "${1##*/}" > "$2" 2>&1 || rc=$?
   echo "$rc"
 }
 
