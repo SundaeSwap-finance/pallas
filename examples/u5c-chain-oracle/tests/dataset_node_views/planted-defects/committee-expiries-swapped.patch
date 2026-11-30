@@ -1,0 +1,15 @@
+governance actions differs in ed4ef2749cf65cbcae080bebce461a2c04edb55b23da3bb71a68cbe21370d0ce
+diff --git a/pallas-utxorpc/src/shared.rs b/pallas-utxorpc/src/shared.rs
+index 83a2bfdd..0583dae1 100644
+--- a/pallas-utxorpc/src/shared.rs
++++ b/pallas-utxorpc/src/shared.rs
+@@ -697,7 +697,8 @@ macro_rules! impl_cardano_mapper_shared {
+                                     .collect(),
+                                 new_committee_credentials: add
+                                     .iter()
+-                                    .map(|(cred, epoch)| u5c::NewCommitteeCredentials {
++                                    .zip(add.iter().rev())
++                                    .map(|((cred, _), (_, epoch))| u5c::NewCommitteeCredentials {
+                                         committee_cold_credential: Some(
+                                             self.map_stake_credential(cred),
+                                         ),
