@@ -1,0 +1,13 @@
+diff --git a/pallas-primitives/src/conway/model.rs b/pallas-primitives/src/conway/model.rs
+index 8a261401c..5230b7ee2 100644
+--- a/pallas-primitives/src/conway/model.rs
++++ b/pallas-primitives/src/conway/model.rs
+@@ -217,7 +217,7 @@ impl<Ctx> minicbor::Encode<Ctx> for CostModels {
+         let named = [
+             (0u64, &self.plutus_v1),
+             (1, &self.plutus_v2),
+-            (2, &self.plutus_v3),
++            (3, &self.plutus_v3),
+         ];
+ 
+         let present =
