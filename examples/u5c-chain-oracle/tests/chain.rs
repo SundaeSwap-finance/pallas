@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use pallas_traverse::MultiEraBlock;
 use pallas_utxorpc::v1::spec::cardano as u5c;
@@ -6,6 +6,7 @@ use u5c_chain_oracle::coverage::{Coverage, EXCLUDED, Location};
 use u5c_chain_oracle::effects;
 use u5c_chain_oracle::fields::{self, Case, IdVerdict};
 use u5c_chain_oracle::model::AccountOp;
+use u5c_chain_oracle::schema;
 use u5c_chain_oracle::values::{self, Values};
 use u5c_chain_oracle::{common, inner_block, mapper};
 
@@ -15,6 +16,25 @@ fn raw(number: u64) -> Vec<u8> {
         env!("CARGO_MANIFEST_DIR")
     );
     std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+
+/// The numbers of every fixture block, in order.
+fn fixture_blocks() -> Vec<u64> {
+    let dir = format!("{}/fixtures/blocks", env!("CARGO_MANIFEST_DIR"));
+    let mut numbers: Vec<u64> = std::fs::read_dir(&dir)
+        .unwrap_or_else(|e| panic!("{dir}: {e}"))
+        .map(|e| {
+            let path = e.expect("a directory entry").path();
+            let stem = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or_default();
+            stem.parse()
+                .unwrap_or_else(|_| panic!("{} is not named by a block number", path.display()))
+        })
+        .collect();
+    numbers.sort();
+    numbers
 }
 
 fn id(text: &str) -> [u8; 32] {
@@ -312,7 +332,7 @@ fn the_chain_guards_reach_u5c_with_their_key_or_script_tag() {
 
 #[test]
 fn the_value_checks_hold_each_fixture_block() {
-    for number in [104949, 104960, 104966, 105475, 105486, 106412, 112090, 4277] {
+    for number in fixture_blocks() {
         let v = values(&mapped(number));
         assert!(v.guards.bodies > 0, "block {number}");
         assert_eq!(fired(&v), vec![], "block {number}");
@@ -514,10 +534,97 @@ fn failing(c: &Coverage) -> Vec<Location> {
 
 #[test]
 fn coverage_holds_every_location_of_the_fixture_blocks() {
-    for number in [104949, 104960, 104966, 105475, 105486, 106412, 112090, 4277] {
+    for number in fixture_blocks() {
         let c = mapped(number).coverage();
         assert_eq!(failing(&c), vec![], "block {number}");
     }
+}
+
+const DIJKSTRA_CDDL: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../pallas-primitives/src/dijkstra/defs.cddl"
+));
+
+/// The locations the CDDL defines that no fixture block holds, each with why the Musashi chain holds none.
+const UNPRODUCED: [(Location, &str); 3] = [
+    (
+        Location::CertTag(14),
+        "committee_authorization_cert needs a committee cold key, which only the Musashi operators hold",
+    ),
+    (
+        Location::CertTag(15),
+        "committee_resignation_cert needs a committee cold key, which only the Musashi operators hold",
+    ),
+    (
+        Location::RedeemerTag(4),
+        "a voting redeemer needs a script voter and a live proposal, Musashi holds no live proposal and a new one needs a deposit beyond the test wallet",
+    ),
+];
+
+#[test]
+fn every_required_location_occurs_in_the_fixture_blocks() {
+    let required = schema::locations(DIJKSTRA_CDDL);
+    let mut held = Coverage::default();
+    for number in fixture_blocks() {
+        let m = mapped(number);
+        held.add(inner_block(&m.raw), number, &m.u5c);
+    }
+    let unproduced: BTreeSet<Location> = UNPRODUCED.iter().map(|(l, _)| *l).collect();
+    let missing: Vec<Location> = required
+        .iter()
+        .filter(|l| !held.tallies.contains_key(l) && !unproduced.contains(l))
+        .copied()
+        .collect();
+    let produced: Vec<Location> = unproduced
+        .iter()
+        .filter(|l| held.tallies.contains_key(l))
+        .copied()
+        .collect();
+    let undefined: Vec<Location> = unproduced.difference(&required).copied().collect();
+    assert_eq!(
+        (missing, produced, undefined),
+        (vec![], vec![], vec![]),
+        "required locations no block holds, unproduced locations a block holds, unproduced locations the CDDL lacks"
+    );
+}
+
+#[test]
+fn the_schema_reads_each_key_tag_and_choice_of_its_rules() {
+    let text = "
+        transaction_body = { 0 : uint, ? 3 : uint ; a comment
+                           , ? 22 : uint }
+        auxiliary_data_map = #6.259({ ? 0 : uint, ? 5 : [* bytes] })
+        certificate = [ first_cert // second_cert ]
+        first_cert = (2, uint)
+        second_cert = (18, uint, bytes)
+        redeemer_tag = 0 / 4 / 6
+    ";
+    let expected = BTreeSet::from([
+        Location::Body(0),
+        Location::Body(3),
+        Location::Body(22),
+        Location::AuxData(0),
+        Location::AuxData(5),
+        Location::CertTag(2),
+        Location::CertTag(18),
+        Location::RedeemerTag(0),
+        Location::RedeemerTag(4),
+        Location::RedeemerTag(6),
+    ]);
+    assert_eq!(schema::locations(text), expected);
+}
+
+#[test]
+#[should_panic(expected = "transaction_body holds an entry without a uint key")]
+fn the_schema_refuses_a_body_entry_without_a_uint_key() {
+    let text = "
+        transaction_body = { 0 : uint, * text => uint }
+        auxiliary_data_map = #6.259({ ? 0 : uint })
+        certificate = [ first_cert ]
+        first_cert = (2, uint)
+        redeemer_tag = 0
+    ";
+    schema::locations(text);
 }
 
 #[test]
