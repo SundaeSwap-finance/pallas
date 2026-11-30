@@ -42,8 +42,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ hashFiles('Cargo.toml') }}
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo clippy -p pallas-crypto --all-targets --features bls12-381 -- -D warnings
+      - name: Lint
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Lint unstable feature
+        run: cargo clippy --workspace --all-targets --features unstable -- -D warnings
+      - name: Lint bls12-381 feature
+        run: cargo clippy -p pallas-crypto --all-targets --features bls12-381 -- -D warnings
       - run: cargo clippy -p pallas-validate --all-targets --features phase2 -- -D warnings
 
   docs:
@@ -59,8 +63,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ hashFiles('Cargo.toml') }}
-      - run: cargo doc --workspace --no-deps
-      - run: cargo doc -p pallas-crypto --features bls12-381 --no-deps
+      - name: Document
+        run: cargo doc --workspace --no-deps
+      - name: Document unstable feature
+        run: cargo doc --workspace --no-deps --features unstable
+      - name: Document bls12-381 feature
+        run: cargo doc -p pallas-crypto --features bls12-381 --no-deps
       - run: cargo doc -p pallas-validate --features phase2 --no-deps
 
   small:
