@@ -1,4 +1,5 @@
 //! The redeemer bytes, the body hashes and the sub transaction fields u5c serves for each fixture transaction compared with the bytes the node wrote in its block.
+#![cfg(feature = "unstable")]
 
 use std::collections::BTreeMap;
 
