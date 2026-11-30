@@ -1,4 +1,5 @@
 //! The u5c fields of each fixture transaction compared with the view `cardano-cli` printed of it on the node.
+#![cfg(feature = "unstable")]
 
 use std::collections::BTreeMap;
 
