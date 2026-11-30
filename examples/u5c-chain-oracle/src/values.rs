@@ -58,7 +58,7 @@ pub fn u5c_credential(c: Option<&u5c::StakeCredential>) -> Guard {
     }
 }
 
-fn integer(negative: bool, n: &[u8]) -> Token {
+pub(crate) fn integer(negative: bool, n: &[u8]) -> Token {
     let start = n.iter().position(|b| *b != 0).unwrap_or(n.len());
     Token::Integer {
         negative,
@@ -66,7 +66,7 @@ fn integer(negative: bool, n: &[u8]) -> Token {
     }
 }
 
-fn small(v: i128) -> Token {
+pub(crate) fn small(v: i128) -> Token {
     if v < 0 {
         integer(true, &(-1 - v).to_be_bytes())
     } else {
