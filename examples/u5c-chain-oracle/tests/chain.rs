@@ -1,3 +1,5 @@
+#![cfg(feature = "unstable")]
+
 use std::collections::{BTreeSet, HashMap};
 
 use pallas_traverse::MultiEraBlock;
