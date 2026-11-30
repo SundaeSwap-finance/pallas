@@ -82,7 +82,7 @@ Feature runs, each in every group that has tests under it:
 
 ```sh
 cargo nextest run -p pallas-network -p pallas-network2 --features blueprint
-cargo nextest run -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network -p pallas-hardano -p pallas-network2 --features unstable
+cargo nextest run -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network -p pallas-hardano -p pallas-network2 -p u5c-chain-oracle --features unstable
 cargo nextest run -p pallas-primitives --features unstable,blueprint
 cargo nextest run -p pallas-validate --features unstable
 cargo nextest run -p pallas-validate --features phase2

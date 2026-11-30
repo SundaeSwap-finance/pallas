@@ -1,3 +1,5 @@
+#![cfg(feature = "unstable")]
+
 use pallas_primitives::RationalNumber;
 use pallas_utxorpc::v1::spec::cardano as u5c;
 use pallas_validate::utils::MultiEraProtocolParameters;
