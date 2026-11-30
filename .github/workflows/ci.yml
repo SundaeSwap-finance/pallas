@@ -107,6 +107,12 @@ jobs:
         with:
           size: small
           args: --workspace
+      # A workspace build compiles pallas-primitives with unstable, because an example enables it.
+      - name: Test pallas-primitives without unstable
+        uses: ./.github/actions/sized-tests
+        with:
+          size: small
+          args: -p pallas-primitives
       - name: Test blueprint feature
         uses: ./.github/actions/sized-tests
         with:
@@ -173,6 +179,12 @@ jobs:
         with:
           size: medium
           args: --workspace
+      # A workspace build compiles pallas-primitives with unstable, because an example enables it.
+      - name: Test pallas-primitives without unstable
+        uses: ./.github/actions/sized-tests
+        with:
+          size: medium
+          args: -p pallas-primitives
       - name: Test blueprint feature
         uses: ./.github/actions/sized-tests
         with:
