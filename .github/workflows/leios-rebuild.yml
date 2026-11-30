@@ -81,7 +81,7 @@ jobs:
           done <<'COMBINATIONS'
           --workspace
           -p pallas-network -p pallas-network2 --features blueprint
-          -p pallas-primitives -p pallas-traverse -p pallas-utxorpc --features unstable
+          -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p u5c-chain-oracle --features unstable
           COMBINATIONS
       - name: Summary
         if: always()

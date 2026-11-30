@@ -1,3 +1,5 @@
+#![cfg(feature = "unstable")]
+
 use pallas_codec::minicbor;
 use pallas_primitives::PlutusData;
 use pallas_utxorpc::v1::spec::cardano as u5c;

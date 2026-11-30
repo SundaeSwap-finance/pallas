@@ -1,3 +1,5 @@
+#![cfg(feature = "unstable")]
+
 use std::collections::HashMap;
 
 use pallas_utxorpc::v1::spec::cardano as u5c;
