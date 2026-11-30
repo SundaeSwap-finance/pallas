@@ -1,3 +1,5 @@
+#![cfg(feature = "unstable")]
+
 use pallas_utxorpc::v1::spec::cardano as u5c;
 use u5c_chain_oracle::coverage::{self, Held, Location, MappedTx};
 

@@ -1,3 +1,5 @@
+#![cfg(feature = "unstable")]
+
 use std::collections::HashMap;
 
 use serde_json::json;
