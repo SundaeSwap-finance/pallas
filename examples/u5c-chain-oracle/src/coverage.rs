@@ -14,6 +14,7 @@ pub enum Location {
     HeaderBody(u64),
     BlockBody(u64),
     TxPart(u64),
+    AuxData(u64),
     Body(u64),
     Wits(u64),
     RedeemerTag(u64),
@@ -361,6 +362,27 @@ fn proposals(d: &mut Decoder, counts: &mut BTreeMap<Location, u64>) {
     });
 }
 
+/// What each key of the auxiliary data at the decoder holds, the metadata at key 0 and the native scripts at key 1 in every form.
+fn auxiliary_data(d: &mut Decoder) -> Vec<(Location, Held)> {
+    let mut out = vec![];
+    match d.datatype().expect("auxiliary data") {
+        Type::Tag => {
+            assert_eq!(
+                d.tag().expect("a tag").as_u64(),
+                259,
+                "an auxiliary data map"
+            );
+            each_entry(d, |d, key| {
+                let key = key.expect("a uint auxiliary data key");
+                out.push((Location::AuxData(key), held(d)));
+            });
+        }
+        Type::Map | Type::MapIndef => out.push((Location::AuxData(0), held(d))),
+        _ => each_item(d, |d, i| out.push((Location::AuxData(i), held(d)))),
+    }
+    out
+}
+
 fn scan_tx(d: &mut Decoder) -> TxScan {
     let mut scan = TxScan::default();
     let mut counts = BTreeMap::new();
@@ -406,8 +428,13 @@ fn scan_tx(d: &mut Decoder) -> TxScan {
             if is_null(d) {
                 d.skip().expect("null");
             } else {
+                let start = d.position();
                 d.skip().expect("auxiliary data");
+                let end = d.position();
                 scan.held.push((Location::TxPart(2), Held::Other));
+                d.set_position(start);
+                scan.held.extend(auxiliary_data(d));
+                assert_eq!(d.position(), end, "a rescan ends where the first did");
             }
         }
         p => {
@@ -507,6 +534,18 @@ fn native_counts(x: &u5c::NativeScript, counts: &mut BTreeMap<u64, u64>) {
     };
     *counts.entry(clause).or_insert(0) += 1;
     children.iter().for_each(|c| native_counts(c, counts));
+}
+
+/// The auxiliary data map key of a u5c script's kind.
+fn script_kind(s: &u5c::script::Script) -> u64 {
+    use u5c::script::Script as S;
+    match s {
+        S::Native(_) => 1,
+        S::PlutusV1(_) => 2,
+        S::PlutusV2(_) => 3,
+        S::PlutusV3(_) => 4,
+        S::PlutusV4(_) => 5,
+    }
 }
 
 fn scripts_of(tx: &u5c::TxCommon, pick: &dyn Fn(&u5c::script::Script) -> bool) -> u64 {
@@ -626,6 +665,7 @@ fn tx_agrees(location: Location, held: Held, mapped: MappedTx) -> Option<bool> {
     let scripts = |pick: &dyn Fn(&S) -> bool| scripts_of(tx, pick);
     let wits = tx.witnesses.as_ref().map(Cow::Borrowed).unwrap_or_default();
     let validity = tx.validity.as_ref().map(Cow::Borrowed).unwrap_or_default();
+    let aux = tx.auxiliary.as_ref().map(Cow::Borrowed).unwrap_or_default();
     let collateral = top
         .and_then(|t| t.collateral.as_ref())
         .map(Cow::Borrowed)
@@ -641,6 +681,14 @@ fn tx_agrees(location: Location, held: Held, mapped: MappedTx) -> Option<bool> {
                 .is_some_and(|a| !a.metadata.is_empty() || !a.scripts.is_empty()),
         ),
         Location::TxPart(3) => top_only(&|t| Some(held == Held::Bool(t.successful))),
+        Location::AuxData(0) => count(aux.metadata.len() as u64),
+        Location::AuxData(k @ 1..=5) => count(
+            aux.scripts
+                .iter()
+                .filter_map(|s| s.script.as_ref())
+                .filter(|s| script_kind(s) == k)
+                .count() as u64,
+        ),
         Location::Body(0) => count(tx.inputs.len() as u64),
         Location::Body(1) => count(tx.outputs.len() as u64),
         Location::Body(2) => top_only(&|t| uint(natural(t.fee.as_ref()))),

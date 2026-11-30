@@ -1,0 +1,219 @@
+{
+    "auxiliary scripts": null,
+    "certificates": null,
+    "collateral inputs": [],
+    "currentTreasuryValue": null,
+    "datums": [],
+    "era": "Dijkstra",
+    "fee": "373533 Lovelace",
+    "governance actions": [],
+    "inputs": [
+        "4d311aceb4ac77a404a9a0e1725c78fa94e4caa3acd6f6fe8060b4671b608415#0"
+    ],
+    "metadata": null,
+    "mint": null,
+    "outputs": [
+        {
+            "address": "addr_test1vr6q2fv78wq9244z6flc3c7z5z60x3078kex7r49cyauykcf5qcnk",
+            "address era": "Shelley",
+            "amount": {
+                "lovelace": 896579401
+            },
+            "datum": null,
+            "network": "Testnet",
+            "payment credential key hash": "f405259e3b805556a2d27f88e3c2a0b4f345fe3db26f0ea5c13bc25b",
+            "reference script": null,
+            "stake reference": null
+        }
+    ],
+    "redeemers": [],
+    "reference inputs": [],
+    "required signers (payment key hashes needed for scripts)": null,
+    "return collateral": null,
+    "scripts": [],
+    "total collateral": null,
+    "treasuryDonation": 0,
+    "validity range": {
+        "lower bound": null,
+        "upper bound": null
+    },
+    "voters": {
+        "committee-keyHash-405bb93c2b75c9b7e9ee3738a2df246293d9c29a3530eb5a9f589aee": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "committee-keyHash-d564c810b159ca084789f5dab7ab9ffd2ed26f0057baf18ce8681dea": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "committee-keyHash-f97ebec3adaaf2b2bb0429af3f08d627286eed0c9372125183893714": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "drep-keyHash-da388496cca1dc6418e33fe706639873469d8b1e423d056e47736aca": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "stakepool-keyHash-49407fee17e1edf9143e022a25150126b8d76d0f3495be12d13fc85a": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "stakepool-keyHash-57fe03510beb9e3e4dafd78bd1ed44d292850ec92a078d123736e06e": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "stakepool-keyHash-5f0b42b4fbdc7e442d5da37744cafdca86e0e7f3bf94223e75e9312b": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "stakepool-keyHash-5f35002a115d043fa037488faf8e1cf1a017f2ca7106810c62a27bd6": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "stakepool-keyHash-6c8f42f8ca9482f001dcad370474e78965978b865f8e43e56bc3ddec": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "stakepool-keyHash-8a04e2c7db3dff509c9f5f2b8e27d715eb8f3d0665deddc2e436f414": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "stakepool-keyHash-8a89ad6a871bdc17039285768e4ac8e24df94c7ddcc342752852976b": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "stakepool-keyHash-964a847c333d244746197a9b73a8b4152322e5058d19897cf1c332c6": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "stakepool-keyHash-ba9329aae921bae500b75429cc4bbe677961914c30fe1a3df7e9025c": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "stakepool-keyHash-bc46e5ffdf2809ec0f55e7bd08d9bd6c9914536f096189efea031f73": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "stakepool-keyHash-c408572ff7cbe78e4bfdd95783ee607b3a1b3bedf230118d804301af": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "stakepool-keyHash-f18d1944760bb3ad14da66c4beaf493b064bfa3abf9426ee0d708707": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        },
+        "stakepool-keyHash-f466b1b85fc2fb6f4583d418234fecadc9291d9a5a243180892bfe48": {
+            "4c404fe5fc51fabda3e2dd0b17e7cf23b615a1e76f0f64c198a70337a70b077a#0": {
+                "anchor": null,
+                "decision": "VoteYes"
+            }
+        }
+    },
+    "withdrawals": null,
+    "witnesses": [
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"3407dbbff85a1644b0f9607247de4433910d71a02bb6ddaec712ccf7dadded3e\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"9d77e894a46691746545686f9a1a4bdc438b79048559f699f800866a266155d93565e0bc261f2788e27f898adbebe9fe84c05d385358b1a3823f156c615a9608\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"2064be7bdb85f04dabb5ea4e4cd0a27e849b2eae136bc2dbf98db893c8c67da3\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"f0206c76a767ff8d680f6889cffac4cf894e712ec83556f26d034ca5b079e60db065a2b2861a362bc859d6ce618898033e9eaa54a219e38b09ba17feff69d90a\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"08085940a66e24740881a8665c1ecd612ac11e61888288becb76ed0c0e1bc86e\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"ab81897276ce725edb25d4f96dbaf80d8753c5de8363b9aad1a52fb0d45dd572010767aef77e53d424554c18b208a08da2159732fd934fc1d6bac21ece8b0a03\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"bef3cf1a109aa83a1f839c4a2d86bdefed961c5029de9718a351a493ef2141ba\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"6cc3f9a37f201fb288c3d40a2444923cb260c78dc644322f450777a6236c228665c1a0e26347b61a8ca9d804084109c658901acece7909ea4b4c5ee76687bf07\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"66d185b90a024785221c97f42b2bc90bbb38db4c5a575194b18daf9ba2f869cc\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"f8c14fba42355cae8d524ffb8468381174070ace70b586b4aec4d51add74e3fa5c500e2359b6701d04b3f1c1529d353a921a0bbb5069c10283365e0a14b18606\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"b1947a62b93f728dbb25245ccb501ce09956721f5c23e484a1ac798ce417651e\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"a18f8972f0b044a55fe5ffed17fa2d933f28fd227b9dc7ec7aa722c5118f10400806fc971ae0ccd3d7eb51bc4d5db488db9e3490ec344138430c40eaad0dfe0c\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"ba0f0dc0e9586a1105f021110e12462ebe55ffbc1fc2e9d9240febe6b605fac6\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"b655a1da5aa0b8534fd176b90b8b0fc5a61d49a2b8f90b9d879ebd98b32e70789fb8752811c3cd33822cee8a2b73450f8fa5f447fa9432af2be7d7e9833d150d\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"80f9fa868a7a441cc71f63ddc909faccd12d484d477e2a480974f3392798cd18\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"d7be337abafdb428b869aec815aaee24a46a967b897189d44793db12ee80ea190c3ebb68551ec07dede3347bfbe7be64d6b175f22bb9478affcd362638f63906\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"fc3c9dd7591aafb4af7d48607fecb4901e8273fcc5b36d7aa646b6ba186ec741\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"264cdfe92766fbc248955fd947b7fbf11115cbc2a8dc6d5e4ba4e881c485e9fa3d33b606790580e3954bb3ba5229c4838b7b8ac6c1b631f397ad9ce6ad549402\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"a1832777c2e46eea0d8eba5d96fdf24d27d400b38900542164aa7f5045eec2eb\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"7f7132b4b062b037fd7f818399b379104c92050a58a72fe349efea4f228ff1e55f50c6844172f74bdd9d8aea6167ae5b8cb080c5b9eecee2d614bbd018be350b\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"68c645565f2e28ef9f8f13440fe42383fa8e139b6ba41bb1b1937e42606b3f89\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"90102bd8efd8b862ab800dfe21569af795f5cc19ea76e0fcf5b40299c48f2f7bc48327d39f30976637d5d4f98cc8c8ef1d7a78be10e2e9b60d9436b7928ad105\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"c35adb68d345ad4e5ddb6e050ec2f9d2e73a3e532f8a76f51198837bc8d03644\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"3448357e40f3b32ec4baa0e72a51ed89d1b8884bf7202ca6f7e7ef8abf14c31475caeb68bde8d486aff6a72d0ddf4c5d35ef32caecffe69a27852436a47f7608\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"09cacb1778f15e214ce2d5173d86f5a2102e290dd748aca128b80886f756e139\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"9dbac5f9e21cc6e380b7d35b886b7222ceb7e7c3eeb895508d77dc543a2d08588487171fa915f55198f22e2536150770873d95cd12773ff973d7db2628399b06\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"535b70d92deda9a05f7e8b347551928171dd0e4579ca048573d0e025b1eeee7e\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"b314423554c49d39c2504f8a6990d864fe1df461a08665b511d823859855fd2077eaf68572d1caf4a3a5afa64d6ac41b427da82e6215c74f51de2ba70c680a09\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"6c94ba0d12d7d2e91c4e2f7cf9f3f8ed01c37276ea6d64368ffacd9b32c63226\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"f43b66280d2fe2c33065aa19971eaaaf3f4c1756d4d60a0a2fd2397ca84bd483b247ad32354bfa0a8474e6bfe5bc3bf79f49f4c7bf7960c94c0af46c10566e0c\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"5eb93f316a71ec32f169f937680cde2d1438a6bb3d010d8526cbe5677532ce40\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"09455bafcdc431a42f3825d2bf36039e3d7a250b9d35543140f3fda3d466201e9f722874430bbaf10ab6396a7fa17f7f1dafa3ed9dbb35a64a44337196b22807\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"40c1ff4c32b8d8975224acf8725e9b7899bbecd162cb414e1ea75bd422349f67\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"a2ebab34ad71c6f984aabe076b8b5a5c0826cc611185aabcf17b8fcdb0286e599197b1c6b6bd3015a7ef1bb2604d7051551a39b89d08b8a14c1069301f6d5309\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"8dcae00e73d64476b8d01bcc56b2dc40cc764011a416bf173e8b215cc96c6f7c\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"81e4c7e458162086ba4bad44838b9dd2761fc7fb033ca0eb03a892f4a93356f1947d8d1759839e20d8bea31a21637f344ccccddc95913e78f464d2d399f42000\")"
+        }
+    ]
+}
