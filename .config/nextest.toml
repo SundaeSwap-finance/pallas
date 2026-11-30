@@ -42,6 +42,7 @@ filter = '''
       | test(=coverage_holds_the_leios_fields_and_the_script_data_hash)
       | test(=coverage_holds_the_top_level_guards_and_fails_a_planted_drop)
       | test(=coverage_scans_the_inputs_of_every_sub_transaction)
+      | test(=every_required_location_occurs_in_the_fixture_blocks)
       | test(=the_bls_check_holds_a_key_only_in_the_u5c_bls_field)
       | test(=the_chain_guards_reach_u5c_with_their_key_or_script_tag)
       | test(=the_guard_check_fails_a_planted_guard_on_a_body_without_one)
@@ -72,6 +73,7 @@ filter = '''
   | (binary_id(pallas-primitives::stable_conway) & (
       test(=pallas_reads_the_conway_dataset_as_the_snapshot_records)
     ))
+  | binary_id(u5c-chain-oracle::dataset_node_views)
   | (binary_id(pallas-utxorpc::ledger_records) & (
       test(=pallas_maps_the_datums_the_ledger_finds)
     ))
