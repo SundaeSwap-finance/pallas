@@ -1,3 +1,4 @@
+certificate 0 redeemer differs in a18231fca21dea59b97f61d0d3df47badd53696f00b81759a4cf1ab936e93a69
 certificate 6 redeemer differs in dfbeca532c2de9a8d914df1f641647b26bb61f8ce213f212aefb653bd1424ffa
 diff --git a/pallas-utxorpc/src/shared.rs b/pallas-utxorpc/src/shared.rs
 index 83a2bfdd..fc0abd01 100644

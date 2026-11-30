@@ -1,0 +1,20 @@
+the repaired pair is named: ["outputs differs in 78ae7882b643f75d0eac341aafb5f1ac400742e5b3fac3a7ad78a0fd3bdfe742"]
+the repaired pair is named: ["outputs differs in 78ae7882b643f75d0eac341aafb5f1ac400742e5b3fac3a7ad78a0fd3bdfe742"]
+the repaired pair is named: ["outputs differs in 78ae7882b643f75d0eac341aafb5f1ac400742e5b3fac3a7ad78a0fd3bdfe742"]
+the repaired pair is named: ["outputs differs in 78ae7882b643f75d0eac341aafb5f1ac400742e5b3fac3a7ad78a0fd3bdfe742"]
+the repaired pair is named: ["outputs differs in 78ae7882b643f75d0eac341aafb5f1ac400742e5b3fac3a7ad78a0fd3bdfe742"]
+the repaired pair is named: ["outputs differs in 78ae7882b643f75d0eac341aafb5f1ac400742e5b3fac3a7ad78a0fd3bdfe742"]
+outputs differs in 78ae7882b643f75d0eac341aafb5f1ac400742e5b3fac3a7ad78a0fd3bdfe742
+diff --git a/pallas-utxorpc/src/v1/mod.rs b/pallas-utxorpc/src/v1/mod.rs
+index 13b5de4f..95b0f616 100644
+--- a/pallas-utxorpc/src/v1/mod.rs
++++ b/pallas-utxorpc/src/v1/mod.rs
+@@ -501,7 +501,7 @@ impl<C: LedgerContext> Mapper<C> {
+         let ttl = tx.ttl();
+         // The ledger accepts the datum for a sub transaction's output hash from the top level witnesses too.
+         let top = top_level_transaction(tx);
+-        let datums: Vec<_> = std::iter::once(tx).chain(top.as_ref()).collect();
++        let datums: Vec<_> = vec![top.as_ref().unwrap_or(tx)];
+ 
+         u5c::TxCommon {
+             hash: tx.hash().to_vec().into(),
