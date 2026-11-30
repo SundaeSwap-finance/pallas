@@ -24,8 +24,35 @@ const CONWAY: Era = Era {
     differences: &[],
 };
 
-/// The environment variable that, set to 1, writes the snapshot from this build.
+/// The environment variable that, set to 1 outside a CI run, writes the snapshot from this build.
 const UPDATE: &str = "UPDATE_SNAPSHOTS";
+
+/// The environment variable that, set to anything but empty, 0 or false, marks a CI run.
+const CI: &str = "CI";
+
+/// What a run does with the snapshot file.
+#[derive(Debug, PartialEq, Eq)]
+enum Mode {
+    /// Compares this build's readings with the file.
+    Compare,
+    /// Writes this build's readings to the file.
+    Write,
+}
+
+/// The mode the values of `UPDATE_SNAPSHOTS` and `CI` select, or why they select none.
+fn mode(update: Result<String, std::env::VarError>, ci: Option<String>) -> Result<Mode, String> {
+    let ci = ci.filter(|value| !matches!(value.as_str(), "" | "0" | "false"));
+    match (update.as_deref(), ci) {
+        (Err(std::env::VarError::NotPresent), _) => Ok(Mode::Compare),
+        (Ok("1"), Some(ci)) => Err(format!(
+            "{UPDATE}=1 is refused while {CI} is {ci:?}, because a CI run checks the snapshot"
+        )),
+        (Ok("1"), None) => Ok(Mode::Write),
+        (other, _) => Err(format!(
+            "{UPDATE} is {other:?}, and only 1 writes the snapshot"
+        )),
+    }
+}
 
 /// The number of leading bytes of an encoding's BLAKE2b-256 digest a snapshot holds.
 const DIGEST: usize = 8;
@@ -251,9 +278,11 @@ fn read_era(era: &Era) -> (Snapshot, BTreeMap<String, String>) {
 fn run(era: &'static Era) {
     let file = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join(format!("tests/stable_{}/snapshot.tsv", era.dir));
+    let mode =
+        mode(std::env::var(UPDATE), std::env::var(CI).ok()).unwrap_or_else(|e| panic!("{e}"));
     let (build, untyped) = read_era(era);
-    match std::env::var(UPDATE).as_deref() {
-        Ok("1") => {
+    match mode {
+        Mode::Write => {
             assert!(!build.samples.is_empty(), "this build read no sample");
             std::fs::write(&file, build.to_text())
                 .unwrap_or_else(|e| panic!("{}: {e}", file.display()));
@@ -264,14 +293,13 @@ fn run(era: &'static Era) {
                 file.display()
             );
         }
-        Err(std::env::VarError::NotPresent) => {
+        Mode::Compare => {
             let text = std::fs::read_to_string(&file)
                 .unwrap_or_else(|e| panic!("{}: {e}", file.display()));
             let snapshot =
                 Snapshot::from_text(&text).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
             report(era, &snapshot, &build, &untyped);
         }
-        other => panic!("{UPDATE} is {other:?}, and only 1 writes the snapshot"),
     }
 }
 
@@ -426,5 +454,43 @@ fn a_malformed_snapshot_is_refused() {
         "corpus\t5f2fe7ed\ncoin/valid/1\trefuses\ncoin/valid/1\tpanics\n",
     ] {
         assert!(Snapshot::from_text(text).is_err(), "{text:?}");
+    }
+}
+
+#[test]
+fn a_run_outside_ci_writes_the_snapshot_when_asked() {
+    for ci in [None, Some(""), Some("0"), Some("false")] {
+        let ci = ci.map(str::to_owned);
+        assert_eq!(
+            mode(Ok("1".to_owned()), ci.clone()),
+            Ok(Mode::Write),
+            "{ci:?}"
+        );
+    }
+}
+
+#[test]
+fn a_run_not_asked_to_write_compares_in_or_out_of_ci() {
+    for ci in [None, Some("true")] {
+        let ci = ci.map(str::to_owned);
+        let update = Err(std::env::VarError::NotPresent);
+        assert_eq!(mode(update, ci.clone()), Ok(Mode::Compare), "{ci:?}");
+    }
+}
+
+#[test]
+fn a_ci_run_refuses_to_write_the_snapshot() {
+    for ci in ["true", "1", "yes"] {
+        assert!(
+            mode(Ok("1".to_owned()), Some(ci.to_owned())).is_err(),
+            "{ci}"
+        );
+    }
+}
+
+#[test]
+fn an_update_value_other_than_1_is_refused() {
+    for update in ["", "0", "true"] {
+        assert!(mode(Ok(update.to_owned()), None).is_err(), "{update}");
     }
 }
