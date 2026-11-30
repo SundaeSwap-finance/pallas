@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Applies each planted defect of each comparison in turn and passes only when every one fails its comparison with exactly the lines its list expects.
+# Applies each planted defect of each comparison in turn and passes only when every one fails its comparison with exactly the lines its patch names above its diff.
 # Usage: bash .github/scripts/check-planted-defects.sh, from a tree with no unstaged changes.
 set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/ledger-record-comparisons.sh"
@@ -7,6 +7,11 @@ set -euo pipefail
 # The sorted lines that tests of the comparison in directory $1 print after a panic location, read from file $2.
 failure_lines() {
   awk -v at="panicked at [^ ]*$1/" '$0 ~ at {f=1;next} f&&(/^note:/||/^$/||/^ *(PASS|FAIL) \[/){f=0} f' "$2" | sort
+}
+
+# The failure lines the planted defect in file $1 names above its diff, which git apply skips.
+expected_lines() {
+  sed '/^diff --git /,$d' "$1"
 }
 
 # Runs the comparison in directory $1 into file $2 and prints the exit code of nextest.
@@ -29,14 +34,10 @@ list_comparisons
 
 counts=()
 for dir in "${comparisons[@]}"; do
-  list=$dir/planted-defects/planted.json
-  jq -e 'type == "array" and length > 0 and all(.[];
-      (.planted | type == "string" and test("^[a-z0-9-]+$"))
-      and (.expected | type == "array" and length > 0 and all(.[]; type == "string")))' "$list" > /dev/null \
-    || fail "$list is not a list of one or more planted defects, each with a name and its expected lines"
-  listed=$(jq -r '.[].planted' "$list" | sort)
-  held=$(git ls-files "$dir/planted-defects/*.patch" | xargs -r -n1 basename | sed 's/\.patch$//' | sort)
-  [[ $listed == "$held" ]] || fail "$list names [$(paste -sd' ' <<< "$listed")] and $dir/planted-defects holds [$(paste -sd' ' <<< "$held")]"
+  mapfile -t patches < <(git ls-files "$dir/planted-defects/*.patch")
+  for patch in "${patches[@]}"; do
+    [[ -n $(expected_lines "$patch") ]] || fail "$patch names no expected failure line above its diff"
+  done
 
   rc=$(run_comparison "$dir" "$work/clean.out")
   if [[ $rc != 0 ]]; then
@@ -46,8 +47,8 @@ for dir in "${comparisons[@]}"; do
   failure_lines "$dir" "$work/clean.out" > "$work/clean"
 
   n=0
-  for name in $listed; do
-    patch=$dir/planted-defects/$name.patch
+  for patch in "${patches[@]}"; do
+    name=$(basename "$patch" .patch)
     git apply --check "$patch" || fail "$patch no longer applies"
     git apply "$patch"
     if git diff --quiet; then
@@ -62,7 +63,7 @@ for dir in "${comparisons[@]}"; do
     failure_lines "$dir" "$work/planted.out" > "$work/planted"
     comm -13 "$work/clean" "$work/planted" > "$work/added"
     comm -23 "$work/clean" "$work/planted" > "$work/removed"
-    jq -r --arg name "$name" '.[] | select(.planted == $name) | .expected[]' "$list" | sort > "$work/expected"
+    expected_lines "$patch" | sort > "$work/expected"
     if ! diff "$work/expected" "$work/added" || [[ -s $work/removed ]]; then
       cat "$work/removed"
       fail "the failure lines $name changes in the $dir comparison differ from its expected lines"
