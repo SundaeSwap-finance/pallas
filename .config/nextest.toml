@@ -6,11 +6,12 @@ small = { max-threads = "num-cpus" }
 medium = { max-threads = "num-cpus" }
 large = { max-threads = "num-cpus" }
 
-# The count per rule of samples a dataset comparison judges shows in every run.
+# The dataset and snapshot comparisons print their sample counts per rule in every run.
 [[profile.default.overrides]]
 filter = '''
     (binary_id(pallas-primitives::dataset_conway) & test(=pallas_reads_the_conway_dataset_as_the_ledger_does))
   | (binary_id(pallas-primitives::dataset_dijkstra) & test(=pallas_reads_the_dijkstra_dataset_as_the_ledger_does))
+  | (binary_id(pallas-primitives::stable_conway) & test(=pallas_reads_the_conway_dataset_as_the_snapshot_records))
 '''
 success-output = "immediate"
 
@@ -32,6 +33,9 @@ filter = '''
     ))
   | (binary_id(pallas-primitives::dataset_dijkstra) & (
       test(=pallas_reads_the_dijkstra_dataset_as_the_ledger_does)
+    ))
+  | (binary_id(pallas-primitives::stable_conway) & (
+      test(=pallas_reads_the_conway_dataset_as_the_snapshot_records)
     ))
   | (binary_id(pallas-utxorpc::ledger_records) & (
       test(=pallas_maps_the_datums_the_ledger_finds)
