@@ -22,14 +22,14 @@ planted_diff() {
 }
 
 # Runs the comparison in directory $1 into file $2 and prints the exit code of nextest.
-# A comparison named stable_* reads a build without unstable.
+# A comparison named stable_* or in a package without an unstable feature reads a build without unstable.
 run_comparison() {
-  local features=(--features unstable) rc=0
-  if [[ ${1##*/} == stable_* ]]; then
+  local manifest="${1%%/tests/*}/Cargo.toml" features=(--features unstable) rc=0
+  if [[ ${1##*/} == stable_* ]] || ! grep -q '^unstable *=' "$manifest"; then
     features=()
   fi
   RUST_BACKTRACE=0 cargo nextest run --no-fail-fast --no-tests fail --run-ignored all --color never --no-capture \
-    -p "${1%%/tests/*}" "${features[@]}" --test "${1##*/}" > "$2" 2>&1 || rc=$?
+    --manifest-path "$manifest" "${features[@]}" --test "${1##*/}" > "$2" 2>&1 || rc=$?
   echo "$rc"
 }
 
