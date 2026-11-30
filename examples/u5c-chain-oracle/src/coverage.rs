@@ -260,7 +260,7 @@ pub fn pool_bls<'a>(keys: impl IntoIterator<Item = Option<(&'a [u8], &'a [u8])>>
     Held::Digest(*Hasher::<256>::hash(&out))
 }
 
-fn byte_string(d: &mut Decoder) -> Vec<u8> {
+pub(crate) fn byte_string(d: &mut Decoder) -> Vec<u8> {
     skip_tags(d);
     let mut out = vec![];
     for chunk in d.bytes_iter().expect("a byte string") {

@@ -11,6 +11,7 @@ pub mod model;
 pub mod node;
 pub mod schema;
 pub mod transaction_view;
+pub mod tx_fields;
 pub mod values;
 
 use std::collections::{HashMap, HashSet};
