@@ -1,3 +1,17 @@
+decode: class "account_balance_interval manual-valid bytes" disagrees (values) 2
+decode: class "account_balance_interval manual-valid round trip" disagrees (values) 2
+decode: class "account_balance_interval valid bytes" disagrees (values) 18
+decode: class "account_balance_interval valid round trip" disagrees (values) 18
+decode: class "account_balance_intervals valid bytes" disagrees (values) 84
+decode: class "account_balance_intervals valid round trip" disagrees (values) 84
+decode: class "starting_account_balance_intervals valid bytes" disagrees (values) 85
+decode: class "starting_account_balance_intervals valid round trip" disagrees (values) 85
+decode: class "sub_transaction_body invalid-zap-1 verdict" disagrees (accepts) 7
+decode: class "sub_transaction_body valid bytes" disagrees (values) 39
+decode: class "sub_transaction_body valid round trip" disagrees (values) 39
+decode: class "transaction_body invalid-zap-1 verdict" disagrees (accepts) 4
+decode: class "transaction_body invalid-zap-2 verdict" disagrees (accepts) 6
+decode: class "transaction_body invalid-zap-3 verdict" disagrees (accepts) 3
 diff --git a/pallas-primitives/src/dijkstra/model.rs b/pallas-primitives/src/dijkstra/model.rs
 index ba3fe616d..e48144736 100644
 --- a/pallas-primitives/src/dijkstra/model.rs

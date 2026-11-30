@@ -1,3 +1,4 @@
+decode: class "tx zap" disagrees (accepts) 4
 diff --git a/pallas-primitives/tests/ledger_records/differences.rs b/pallas-primitives/tests/ledger_records/differences.rs
 index e9ab8999c..6ca6f5269 100644
 --- a/pallas-primitives/tests/ledger_records/differences.rs
