@@ -1,0 +1,75 @@
+{
+    "auxiliary scripts": "(StrictSeq {fromStrict = fromList [MkDijkstraNativeScript DijkstraRequireSignature (KeyHash {unKeyHash = \"26ef2714badd53e3477ca0aa94443e3522c4e4e895a67efb90ff427c\"}) (blake2b_256: SafeHash \"2c34829d7ba73a7bbeb7a8b092360d2712784e50328984483dd497b195a453da\")]},fromList [(PlutusV1,\"TQEAADMiIiAFEgASABE=\" :| []),(PlutusV2,\"TQEAADMiIiAFEgASABE=\" :| []),(PlutusV3,\"RQEBACSZ\" :| []),(PlutusV4,\"RQEBACSZ\" :| [])])",
+    "certificates": null,
+    "collateral inputs": [],
+    "currentTreasuryValue": null,
+    "datums": [],
+    "era": "Dijkstra",
+    "fee": "276457 Lovelace",
+    "governance actions": [],
+    "inputs": [
+        "7c4d1e5af4a6ff57a44a7ba588f2ed1cd2f9523463b20cb67a5a9855da6cd8ef#1"
+    ],
+    "metadata": {
+        "7": -3,
+        "8": [
+            [
+                "inner",
+                [
+                    -1,
+                    0
+                ]
+            ]
+        ]
+    },
+    "mint": null,
+    "outputs": [
+        {
+            "address": "addr_test1vqnw7fc5htw48c680js249zy8c6j938yaz26vlhmjrl5ylq8ux8h3",
+            "address era": "Shelley",
+            "amount": {
+                "lovelace": 2000000
+            },
+            "datum": null,
+            "network": "Testnet",
+            "payment credential key hash": "26ef2714badd53e3477ca0aa94443e3522c4e4e895a67efb90ff427c",
+            "reference script": null,
+            "stake reference": null
+        },
+        {
+            "address": "addr_test1vqnw7fc5htw48c680js249zy8c6j938yaz26vlhmjrl5ylq8ux8h3",
+            "address era": "Shelley",
+            "amount": {
+                "lovelace": 413061805,
+                "policy f0859b924e5a842cab5308654d5d703a6b736ca6ea6085cd32bac9a1": {
+                    "asset 6465706c6f797375626d6974 (deploysubmit)": 1,
+                    "asset 76657262636865636b (verbcheck)": 3
+                }
+            },
+            "datum": null,
+            "network": "Testnet",
+            "payment credential key hash": "26ef2714badd53e3477ca0aa94443e3522c4e4e895a67efb90ff427c",
+            "reference script": null,
+            "stake reference": null
+        }
+    ],
+    "redeemers": [],
+    "reference inputs": [],
+    "required signers (payment key hashes needed for scripts)": null,
+    "return collateral": null,
+    "scripts": [],
+    "total collateral": null,
+    "treasuryDonation": 0,
+    "validity range": {
+        "lower bound": null,
+        "upper bound": null
+    },
+    "voters": {},
+    "withdrawals": null,
+    "witnesses": [
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"50b6a8c08aaab4f8aa5fe1537aad06c0dc2308310efd2ccaa7a4f1ac37d6ad5b\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"9f14c1a600f6d308808ad9f9eb19a058822ab317585f707f42fed58eec8d38a75a69c5295a8c27d14b7098e1862ccfdb625629b499e87b6fe07e455c72424300\")"
+        }
+    ]
+}
