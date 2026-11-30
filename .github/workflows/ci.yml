@@ -42,8 +42,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ hashFiles('Cargo.toml') }}
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo clippy -p pallas-crypto --all-targets --features bls12-381 -- -D warnings
+      # u5c-chain-oracle turns on unstable in the crates it uses, so it is linted with the unstable feature.
+      - name: Lint
+        run: cargo clippy --workspace --exclude u5c-chain-oracle --all-targets -- -D warnings
+      - name: Lint unstable feature
+        run: cargo clippy --workspace --all-targets --features unstable -- -D warnings
+      - name: Lint bls12-381 feature
+        run: cargo clippy -p pallas-crypto --all-targets --features bls12-381 -- -D warnings
 
   docs:
     name: Docs
@@ -58,8 +63,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ hashFiles('Cargo.toml') }}
-      - run: cargo doc --workspace --no-deps
-      - run: cargo doc -p pallas-crypto --features bls12-381 --no-deps
+      # u5c-chain-oracle turns on unstable in the crates it uses, so it is documented with the unstable feature.
+      - name: Document
+        run: cargo doc --workspace --exclude u5c-chain-oracle --no-deps
+      - name: Document unstable feature
+        run: cargo doc --workspace --no-deps --features unstable
+      - name: Document bls12-381 feature
+        run: cargo doc -p pallas-crypto --features bls12-381 --no-deps
 
   small:
     name: Small tests
@@ -306,7 +316,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ hashFiles('Cargo.toml') }}
-      - run: cargo check --workspace --all-targets ${{ matrix.flags }}
+      # u5c-chain-oracle turns on unstable in the crates it uses, so it is left out of the feature checks.
+      - run: cargo check --workspace --exclude u5c-chain-oracle --all-targets ${{ matrix.flags }}
 
   isolated-features:
     name: Isolated no-default-features
