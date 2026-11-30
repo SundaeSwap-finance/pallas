@@ -9,9 +9,16 @@ failure_lines() {
   awk -v at="panicked at [^ ]*$1/" '$0 ~ at {f=1;next} f&&(/^note:/||/^$/||/^ *(PASS|FAIL) \[/){f=0} f' "$2" | sort
 }
 
-# The failure lines the planted defect in file $1 names above its diff, which git apply skips.
+diff_start='^diff --git '
+
+# The failure lines the planted defect in file $1 names above its diff.
 expected_lines() {
-  sed '/^diff --git /,$d' "$1"
+  sed "/$diff_start/,\$d" "$1"
+}
+
+# The diff of the planted defect in file $1, without the lines above it.
+planted_diff() {
+  sed -n "/$diff_start/,\$p" "$1"
 }
 
 # Runs the comparison in directory $1 into file $2 and prints the exit code of nextest.
@@ -49,14 +56,14 @@ for dir in "${comparisons[@]}"; do
   n=0
   for patch in "${patches[@]}"; do
     name=$(basename "$patch" .patch)
-    git apply --check "$patch" || fail "$patch no longer applies"
-    git apply "$patch"
+    planted_diff "$patch" | git apply --check || fail "$patch no longer applies"
+    planted_diff "$patch" | git apply
     if git diff --quiet; then
       fail "$patch changed nothing"
     fi
     git diff --stat
     rc=$(run_comparison "$dir" "$work/planted.out")
-    git apply -R "$patch" || fail "$patch could not be removed"
+    planted_diff "$patch" | git apply -R || fail "$patch could not be removed"
     git diff --quiet || fail "removing $patch left changes"
     cat "$work/planted.out"
     [[ $rc == 100 ]] || fail "the $dir comparison exited $rc with $name planted, and a failing test exits 100"
