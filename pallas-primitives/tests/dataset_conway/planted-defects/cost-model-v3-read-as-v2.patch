@@ -1,0 +1,13 @@
+diff --git a/pallas-primitives/src/conway/model.rs b/pallas-primitives/src/conway/model.rs
+index 8a261401c..46a7fb6ea 100644
+--- a/pallas-primitives/src/conway/model.rs
++++ b/pallas-primitives/src/conway/model.rs
+@@ -191,7 +191,7 @@ impl<'b, C> minicbor::Decode<'b, C> for CostModels {
+             match k {
+                 0 => plutus_v1 = Some(v.clone()),
+                 1 => plutus_v2 = Some(v.clone()),
+-                2 => plutus_v3 = Some(v.clone()),
++                2 => plutus_v2 = Some(v.clone()),
+                 _ => unknown.push((*k, v.clone())),
+             }
+         }
