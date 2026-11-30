@@ -229,6 +229,24 @@ jobs:
           size: large
           args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano --features unstable
 
+  planted:
+    name: Planted defects
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ hashFiles('Cargo.toml') }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest@0.9.152
+      - name: Fail each ledger record comparison with its planted defects
+        run: bash .github/scripts/check-planted-defects.sh
+
   features:
     name: Features (${{ matrix.flags }})
     runs-on: ubuntu-latest
@@ -358,6 +376,7 @@ jobs:
       - small
       - medium
       - large
+      - planted
       - features
       - isolated-features
       - api-baseline
