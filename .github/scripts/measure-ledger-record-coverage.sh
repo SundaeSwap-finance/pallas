@@ -8,7 +8,14 @@ set -euo pipefail
 out=$(realpath -m "$1")
 cd "$(git rev-parse --show-toplevel)"
 
-list_ledger_record_comparisons
+list_comparisons
+crates=()
+for dir in "${comparisons[@]}"; do
+  if [[ $dir == */tests/ledger_records ]]; then
+    crates+=("${dir%/tests/ledger_records}")
+  fi
+done
+[[ ${#crates[@]} -gt 0 ]] || fail "no ledger record comparison is in the tree"
 # The ledger records are decoded with pallas-codec, so the report must hold its sources too.
 measured=("${crates[@]}" pallas-codec)
 packages=()
