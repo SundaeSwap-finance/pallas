@@ -117,13 +117,13 @@ fn excluded(location: &Location) -> bool {
     EXCLUDED.iter().any(|(l, _)| l == location)
 }
 
-fn skip_tags(d: &mut Decoder) {
+pub(crate) fn skip_tags(d: &mut Decoder) {
     while d.datatype().expect("a CBOR item") == Type::Tag {
         d.tag().expect("a tag");
     }
 }
 
-fn end_indefinite(d: &mut Decoder) -> bool {
+pub(crate) fn end_indefinite(d: &mut Decoder) -> bool {
     if d.datatype().expect("a CBOR item") == Type::Break {
         d.set_position(d.position() + 1);
         true
@@ -133,7 +133,7 @@ fn end_indefinite(d: &mut Decoder) -> bool {
 }
 
 /// Calls `item` on each element of the array at the decoder.
-fn each_item<'b>(d: &mut Decoder<'b>, mut item: impl FnMut(&mut Decoder<'b>, u64)) {
+pub(crate) fn each_item<'b>(d: &mut Decoder<'b>, mut item: impl FnMut(&mut Decoder<'b>, u64)) {
     skip_tags(d);
     match d.array().expect("an array") {
         Some(n) => (0..n).for_each(|i| item(d, i)),
@@ -148,7 +148,10 @@ fn each_item<'b>(d: &mut Decoder<'b>, mut item: impl FnMut(&mut Decoder<'b>, u64
 }
 
 /// Calls `entry` on each key of the map at the decoder, with the decoder at the value.
-fn each_entry<'b>(d: &mut Decoder<'b>, mut entry: impl FnMut(&mut Decoder<'b>, Option<u64>)) {
+pub(crate) fn each_entry<'b>(
+    d: &mut Decoder<'b>,
+    mut entry: impl FnMut(&mut Decoder<'b>, Option<u64>),
+) {
     skip_tags(d);
     let mut one = |d: &mut Decoder<'b>| {
         let key = match d.datatype().expect("a key") {
@@ -202,7 +205,7 @@ fn held(d: &mut Decoder) -> Held {
     out
 }
 
-fn is_null(d: &Decoder) -> bool {
+pub(crate) fn is_null(d: &Decoder) -> bool {
     d.datatype().expect("a CBOR item") == Type::Null
 }
 

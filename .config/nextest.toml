@@ -73,6 +73,7 @@ filter = '''
   | (binary_id(pallas-primitives::stable_conway) & (
       test(=pallas_reads_the_conway_dataset_as_the_snapshot_records)
     ))
+  | binary_id(u5c-chain-oracle::dataset_block_bytes)
   | binary_id(u5c-chain-oracle::dataset_node_views)
   | (binary_id(pallas-utxorpc::ledger_records) & (
       test(=pallas_maps_the_datums_the_ledger_finds)
