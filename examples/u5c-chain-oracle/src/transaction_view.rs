@@ -503,22 +503,64 @@ fn certificate_credential(c: &u5c::Certificate) -> Value {
     credential(s)
 }
 
+/// A credential as the view names it in a map key, its kind and its hex hash joined by a hyphen.
+fn credential_key(c: Option<&u5c::StakeCredential>) -> String {
+    let c = credential(c);
+    let (kind, hash) = c
+        .as_object()
+        .expect("a credential")
+        .iter()
+        .next()
+        .expect("a hash");
+    format!("{kind}-{}", hash.as_str().expect("a hex hash"))
+}
+
 fn voter(v: Option<&u5c::voter_votes::Voter>) -> String {
     use u5c::voter_votes::Voter as V;
-    let named = |role: &str, c: &u5c::StakeCredential| {
-        let c = credential(Some(c));
-        let (kind, hash) = c
-            .as_object()
-            .expect("a credential")
-            .iter()
-            .next()
-            .expect("a hash");
-        format!("{role}-{kind}-{}", hash.as_str().expect("a hex hash"))
-    };
     match v.expect("a voter") {
-        V::ConstitutionalCommittee(c) => named("committee", c),
-        V::Drep(c) => named("drep", c),
+        V::ConstitutionalCommittee(c) => format!("committee-{}", credential_key(Some(c))),
+        V::Drep(c) => format!("drep-{}", credential_key(Some(c))),
         V::Spo(h) => format!("stakepool-keyHash-{}", hex::encode(h)),
+    }
+}
+
+fn action_id(id: Option<&u5c::GovernanceActionId>) -> Value {
+    match id {
+        Some(id) => json!({
+            "govActionIx": id.governance_action_index,
+            "txId": hex::encode(&id.transaction_id),
+        }),
+        None => Value::Null,
+    }
+}
+
+fn guardrail(hash: &[u8]) -> Value {
+    match hash {
+        [] => Value::Null,
+        hash => json!(hex::encode(hash)),
+    }
+}
+
+/// A ratio as the view prints it, a decimal when its lowest terms have a denominator of only twos and fives and a fraction otherwise.
+fn ratio(r: &u5c::RationalNumber) -> Value {
+    let n = u64::try_from(r.numerator).expect("a ratio below zero");
+    let d = u64::from(r.denominator);
+    let (mut a, mut b) = (n, d);
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    let (n, d) = (n / a, d / a);
+    assert!(d > 1, "no view form seen for the whole ratio {n}/{d}");
+    let mut rest = d;
+    for p in [2, 5] {
+        while rest % p == 0 {
+            rest /= p;
+        }
+    }
+    if rest == 1 {
+        json!(n as f64 / d as f64)
+    } else {
+        json!({"denominator": d, "numerator": n})
     }
 }
 
@@ -532,16 +574,74 @@ fn proposal(p: &u5c::GovernanceActionProposal) -> Value {
     {
         G::ParameterChangeAction(a) => json!({
             "contents": [
-                a.gov_action_id.as_ref().map(|id| json!({
-                    "govActionIx": id.governance_action_index,
-                    "txId": hex::encode(&id.transaction_id),
-                })),
+                action_id(a.gov_action_id.as_ref()),
                 parameters(a.protocol_param_update.clone().unwrap_or_default()),
-                (!a.policy_hash.is_empty()).then(|| hex::encode(&a.policy_hash)),
+                guardrail(&a.policy_hash),
             ],
             "tag": "ParameterChange",
         }),
-        other => panic!("no view form seen for the governance action {other:?}"),
+        G::HardForkInitiationAction(a) => {
+            let v = a.protocol_version.as_ref().expect("a protocol version");
+            json!({
+                "contents": [
+                    action_id(a.gov_action_id.as_ref()),
+                    {"major": v.major, "minor": v.minor},
+                ],
+                "tag": "HardForkInitiation",
+            })
+        }
+        G::TreasuryWithdrawalsAction(a) => {
+            // The view lists the map in the ledger's order of reward accounts, network first and script credentials before key credentials.
+            let mut withdrawals = a.withdrawals.iter().collect::<Vec<_>>();
+            withdrawals.sort_by_key(|w| {
+                let (header, hash) = w.reward_account.split_first().expect("a reward account");
+                (header & 1, header & 0x10 == 0, hash)
+            });
+            json!({
+                "contents": [
+                    withdrawals
+                        .into_iter()
+                        .map(|w| json!([account(&w.reward_account), natural(w.coin.as_ref())]))
+                        .collect::<Vec<_>>(),
+                    guardrail(&a.policy_hash),
+                ],
+                "tag": "TreasuryWithdrawals",
+            })
+        }
+        G::NoConfidenceAction(a) => json!({
+            "contents": action_id(a.gov_action_id.as_ref()),
+            "tag": "NoConfidence",
+        }),
+        G::UpdateCommitteeAction(a) => json!({
+            "contents": [
+                action_id(a.gov_action_id.as_ref()),
+                a.remove_committee_credentials
+                    .iter()
+                    .map(|c| credential(Some(c)))
+                    .collect::<Vec<_>>(),
+                a.new_committee_credentials
+                    .iter()
+                    .map(|m| (
+                        credential_key(m.committee_cold_credential.as_ref()),
+                        json!(m.expires_epoch)
+                    ))
+                    .collect::<Map<_, _>>(),
+                ratio(a.new_committee_threshold.as_ref().expect("a threshold")),
+            ],
+            "tag": "UpdateCommittee",
+        }),
+        G::NewConstitutionAction(a) => {
+            let c = a.constitution.as_ref().expect("a constitution");
+            let mut constitution = json!({"anchor": anchor(c.anchor.as_ref())});
+            if !c.hash.is_empty() {
+                constitution["script"] = json!(hex::encode(&c.hash));
+            }
+            json!({
+                "contents": [action_id(a.gov_action_id.as_ref()), constitution],
+                "tag": "NewConstitution",
+            })
+        }
+        G::InfoAction(_) => json!({"tag": "InfoAction"}),
     };
     json!({
         "anchor": anchor(p.anchor.as_ref()),
