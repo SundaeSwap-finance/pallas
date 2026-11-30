@@ -1,4 +1,4 @@
-//! The bytes a Dijkstra block holds for the redeemers, the auxiliary data and the two body hashes of each transaction, cut where minicbor reads each item's end.
+//! The bytes a Dijkstra block holds for each body and witness set entry, the redeemers and the auxiliary data of each transaction, cut where minicbor reads each item's end.
 
 use pallas_codec::minicbor::Decoder;
 use pallas_codec::minicbor::data::Type;
@@ -41,6 +41,8 @@ pub struct Redeemers<'b> {
 #[derive(Clone, Default, PartialEq, Eq, Debug)]
 pub struct Transaction<'b> {
     pub body: &'b [u8],
+    pub body_entries: Vec<(u64, &'b [u8])>,
+    pub witness_entries: Vec<(u64, &'b [u8])>,
     pub auxiliary_data_hash: Option<&'b [u8]>,
     pub script_data_hash: Option<&'b [u8]>,
     pub auxiliary_data: Option<&'b [u8]>,
@@ -62,7 +64,7 @@ pub fn transactions(block: &[u8]) -> Vec<Transaction<'_>> {
 }
 
 /// The bytes of the item at the decoder, which it moves past.
-fn item<'b>(d: &mut Decoder<'b>) -> &'b [u8] {
+pub(crate) fn item<'b>(d: &mut Decoder<'b>) -> &'b [u8] {
     let start = d.position();
     d.skip().expect("a CBOR item");
     &d.input()[start..d.position()]
@@ -84,17 +86,29 @@ fn transaction<'b>(d: &mut Decoder<'b>) -> Transaction<'b> {
     each_item(d, |d, part| match part {
         0 => {
             let start = d.position();
-            each_entry(d, |d, key| match key {
-                Some(7) => out.auxiliary_data_hash = Some(d.bytes().expect("a hash")),
-                Some(11) => out.script_data_hash = Some(d.bytes().expect("a hash")),
-                Some(23) => each_item(d, |d, _| out.subs.push(transaction(d))),
-                _ => d.skip().expect("a body value"),
+            each_entry(d, |d, key| {
+                let at = d.position();
+                match key {
+                    Some(7) => out.auxiliary_data_hash = Some(d.bytes().expect("a hash")),
+                    Some(11) => out.script_data_hash = Some(d.bytes().expect("a hash")),
+                    Some(23) => each_item(d, |d, _| out.subs.push(transaction(d))),
+                    _ => d.skip().expect("a body value"),
+                }
+                if let Some(k) = key {
+                    out.body_entries.push((k, &d.input()[at..d.position()]));
+                }
             });
             out.body = &d.input()[start..d.position()];
         }
-        1 => each_entry(d, |d, key| match key {
-            Some(5) => out.redeemers = Some(redeemers(d)),
-            _ => d.skip().expect("a witness"),
+        1 => each_entry(d, |d, key| {
+            let at = d.position();
+            match key {
+                Some(5) => out.redeemers = Some(redeemers(d)),
+                _ => d.skip().expect("a witness"),
+            }
+            if let Some(k) = key {
+                out.witness_entries.push((k, &d.input()[at..d.position()]));
+            }
         }),
         2 if is_null(d) => d.skip().expect("null"),
         2 => out.auxiliary_data = Some(item(d)),
