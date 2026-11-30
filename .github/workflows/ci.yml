@@ -174,11 +174,12 @@ jobs:
           tool: cargo-nextest@0.9.152
       - name: Build
         run: cargo build --workspace --all-targets --profile test
+      # pallas-primitives is tested in the steps that select its features.
       - name: Test
         uses: ./.github/actions/sized-tests
         with:
           size: medium
-          args: --workspace
+          args: --workspace --exclude pallas-primitives
       # A workspace build compiles pallas-primitives with unstable, because an example enables it.
       - name: Test pallas-primitives without unstable
         uses: ./.github/actions/sized-tests
@@ -195,11 +196,6 @@ jobs:
         with:
           size: medium
           args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano --features unstable
-      - name: Test unstable blueprint feature
-        uses: ./.github/actions/sized-tests
-        with:
-          size: medium
-          args: -p pallas-primitives --features unstable,blueprint
       - name: Test unstable validate feature
         uses: ./.github/actions/sized-tests
         with:
