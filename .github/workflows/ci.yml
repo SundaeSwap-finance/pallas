@@ -100,19 +100,14 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest@0.9.152
+      # u5c-chain-oracle turns on unstable in the crates it uses, so it is tested with the unstable feature.
       - name: Build
-        run: cargo build --workspace --all-targets --profile test
+        run: cargo build --workspace --exclude u5c-chain-oracle --all-targets --profile test
       - name: Test
         uses: ./.github/actions/sized-tests
         with:
           size: small
-          args: --workspace
-      # A workspace build compiles pallas-primitives with unstable, because an example enables it.
-      - name: Test pallas-primitives without unstable
-        uses: ./.github/actions/sized-tests
-        with:
-          size: small
-          args: -p pallas-primitives
+          args: --workspace --exclude u5c-chain-oracle
       - name: Test blueprint feature
         uses: ./.github/actions/sized-tests
         with:
@@ -122,7 +117,7 @@ jobs:
         uses: ./.github/actions/sized-tests
         with:
           size: small
-          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano --features unstable
+          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano -p u5c-chain-oracle --features unstable
       - name: Test unstable blueprint feature
         uses: ./.github/actions/sized-tests
         with:
@@ -172,20 +167,14 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest@0.9.152
+      # u5c-chain-oracle turns on unstable in the crates it uses, so it is tested with the unstable feature.
       - name: Build
-        run: cargo build --workspace --all-targets --profile test
-      # pallas-primitives is tested in the steps that select its features.
+        run: cargo build --workspace --exclude u5c-chain-oracle --all-targets --profile test
       - name: Test
         uses: ./.github/actions/sized-tests
         with:
           size: medium
-          args: --workspace --exclude pallas-primitives
-      # A workspace build compiles pallas-primitives with unstable, because an example enables it.
-      - name: Test pallas-primitives without unstable
-        uses: ./.github/actions/sized-tests
-        with:
-          size: medium
-          args: -p pallas-primitives
+          args: --workspace --exclude u5c-chain-oracle
       - name: Test blueprint feature
         uses: ./.github/actions/sized-tests
         with:
@@ -195,7 +184,7 @@ jobs:
         uses: ./.github/actions/sized-tests
         with:
           size: medium
-          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano --features unstable
+          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano -p u5c-chain-oracle --features unstable
       - name: Test unstable validate feature
         uses: ./.github/actions/sized-tests
         with:
@@ -221,11 +210,12 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-nextest@0.9.152
+      # u5c-chain-oracle turns on unstable in the crates it uses, so it is tested with the unstable feature.
       - name: Test
         uses: ./.github/actions/sized-tests
         with:
           size: large
-          args: --workspace
+          args: --workspace --exclude u5c-chain-oracle
       - name: Test blueprint feature
         uses: ./.github/actions/sized-tests
         with:
@@ -235,7 +225,7 @@ jobs:
         uses: ./.github/actions/sized-tests
         with:
           size: large
-          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano --features unstable
+          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano -p u5c-chain-oracle --features unstable
 
   planted:
     name: Planted defects
