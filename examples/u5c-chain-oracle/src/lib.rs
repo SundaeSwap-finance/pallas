@@ -8,6 +8,8 @@ pub mod fixtures;
 pub mod ledger;
 pub mod model;
 pub mod node;
+pub mod schema;
+pub mod transaction_view;
 pub mod values;
 
 use std::collections::{HashMap, HashSet};
