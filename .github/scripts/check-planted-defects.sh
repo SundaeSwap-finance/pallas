@@ -2,11 +2,7 @@
 # Applies each planted defect of each ledger record comparison in turn and passes only when every one fails its comparison with exactly the lines its list expects.
 # Usage: bash .github/scripts/check-planted-defects.sh, from a tree with no unstaged changes.
 set -euo pipefail
-
-fail() {
-  echo "::error::$*"
-  exit 1
-}
+. "$(dirname "${BASH_SOURCE[0]}")/ledger-record-comparisons.sh"
 
 # The sorted lines that tests of the comparison in file $1 print after a panic location.
 failure_lines() {
@@ -25,15 +21,12 @@ cd "$(git rev-parse --show-toplevel)"
 git diff --quiet || fail "the tree has unstaged changes, so a planted defect could not be removed cleanly"
 work=$(mktemp -d)
 
-mapfile -t comparisons < <(git ls-files '*/tests/ledger_records/main.rs')
-(( ${#comparisons[@]} > 0 )) || fail "no ledger record comparison is in the tree"
+list_ledger_record_comparisons
 
 counts=()
-for main in "${comparisons[@]}"; do
-  crate=${main%%/*}
+for crate in "${crates[@]}"; do
   dir=$crate/tests/ledger_records/planted-defects
   list=$dir/planted.json
-  [[ -f $list ]] || fail "the $crate comparison has no planted defect list $list"
   jq -e 'type == "array" and length > 0 and all(.[];
       (.planted | type == "string" and test("^[a-z0-9-]+$"))
       and (.expected | type == "array" and length > 0 and all(.[]; type == "string")))' "$list" > /dev/null \
