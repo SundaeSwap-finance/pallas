@@ -1,5 +1,6 @@
 //! Checks the u5c mapping of a chain against the node that produced it, by state replay, by field comparison and by CBOR key coverage.
 
+pub mod block_bytes;
 pub mod compare;
 pub mod coverage;
 pub mod effects;
