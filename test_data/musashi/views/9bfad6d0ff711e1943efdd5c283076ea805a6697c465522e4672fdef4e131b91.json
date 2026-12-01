@@ -1,0 +1,94 @@
+{
+    "auxiliary scripts": null,
+    "certificates": [
+        {
+            "Pool registration": {
+                "pool params": {
+                    "accountAddress": {
+                        "credential": {
+                            "keyHash": "2677345d50bdf8e8a8d526f34bace938c51b8bdff2dbd8b420a26227"
+                        },
+                        "network": "Testnet"
+                    },
+                    "blsKey": {
+                        "blsPossessionProof": "b4119d3c4829514a3806112bd5cab3d7e9cb2db0bd6554c41af2672ae78cc0c73ab540cd52ed3016d657e1cacf485e45",
+                        "blsPubKey": "858ee8cb4a60be24a117de4ee81a05574be0f150cbd7c9f3a74516a1d41587171f11105765760ef812c0b1b553b03968193b38b51854125ceff19e50ec74018d2b1b81627988ac6c2210ce462a0dfab6a8a307fa3ad38f27f24dab3fe8163cb8"
+                    },
+                    "cost": 170000000,
+                    "margin": 5.0e-2,
+                    "metadata": null,
+                    "owners": [
+                        "2677345d50bdf8e8a8d526f34bace938c51b8bdff2dbd8b420a26227"
+                    ],
+                    "pledge": 0,
+                    "poolId": "d55421b8f0fd10b6ea3608c466c1714a8e5d64682a5a79efd0b77220",
+                    "relays": [
+                        {
+                            "single host name": {
+                                "dnsName": "relay.example.org",
+                                "port": 3001
+                            }
+                        }
+                    ],
+                    "vrf": "6433be3d28a00d21b63879140da8b44cb7913eb0ad43446466e3a72d04e1a5c0"
+                }
+            }
+        }
+    ],
+    "collateral inputs": [],
+    "currentTreasuryValue": null,
+    "datums": [],
+    "era": "Dijkstra",
+    "fee": "202901 Lovelace",
+    "governance actions": [],
+    "inputs": [
+        "f527628c1e06f9d77e2df0f85b567b9427e5b4b5cb2dfa6160cf364cefebc336#0"
+    ],
+    "metadata": null,
+    "mint": null,
+    "outputs": [
+        {
+            "address": "addr_test1vqnw7fc5htw48c680js249zy8c6j938yaz26vlhmjrl5ylq8ux8h3",
+            "address era": "Shelley",
+            "amount": {
+                "lovelace": 420869953,
+                "policy f0859b924e5a842cab5308654d5d703a6b736ca6ea6085cd32bac9a1": {
+                    "asset 6465706c6f797375626d6974 (deploysubmit)": 1,
+                    "asset 76657262636865636b (verbcheck)": 3
+                }
+            },
+            "datum": null,
+            "network": "Testnet",
+            "payment credential key hash": "26ef2714badd53e3477ca0aa94443e3522c4e4e895a67efb90ff427c",
+            "reference script": null,
+            "stake reference": null
+        }
+    ],
+    "redeemers": [],
+    "reference inputs": [],
+    "required signers (payment key hashes needed for scripts)": null,
+    "return collateral": null,
+    "scripts": [],
+    "total collateral": null,
+    "treasuryDonation": 0,
+    "validity range": {
+        "lower bound": null,
+        "upper bound": null
+    },
+    "voters": {},
+    "withdrawals": null,
+    "witnesses": [
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"03af7eace075ab2125a2b255868a305d65d4761a72ae50fe754b6cf6ab24a503\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"55fb6aa4e0c584188971a494f75f26c4174fb4d248098fdfe239e47652b4c1f0c1e80fc89690147a778a0d5f01bf85da998c75095c1f228ff527cd73ca7a1200\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"50b6a8c08aaab4f8aa5fe1537aad06c0dc2308310efd2ccaa7a4f1ac37d6ad5b\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"84e27969a4fac870a8f04177ccfee7557433d75be115e06b8cf64a35982d5dc8655c7e81e646bc0b1fa717b5600ad5a6ca8e83aaa2e31e388d3f9de8f648cf04\")"
+        },
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"4f7afde30102ba20eb726003ce957281fe6ac6ab18f0cf5ec15bc59681a0f371\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"016072708ea7389733069254822bfc4894857757353c835166308e4720c4076e1637d0d5ee8a30425a0d4313785d8ae9c4226c4a0bd4fcbec9ded62847890308\")"
+        }
+    ]
+}
