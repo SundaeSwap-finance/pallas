@@ -16,8 +16,6 @@ pallas-primitives.workspace = true
 pallas-traverse.workspace = true
 pallas-utxorpc.workspace = true
 pallas-validate.workspace = true
-base64 = "0.22.0"
-cddl = "=0.10.6"
 chrono = { workspace = true }
 flate2 = "1"
 hex.workspace = true
