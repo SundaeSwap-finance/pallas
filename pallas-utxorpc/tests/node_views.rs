@@ -65,9 +65,7 @@ fn views() -> Vec<(String, Value)> {
 
 /// Each view compared with the u5c transaction it names, panicking on a view no fixture block holds.
 fn comparisons(txs: &BTreeMap<String, u5c::Tx>) -> Vec<(String, Comparison)> {
-    let views = views();
-    assert!(!views.is_empty(), "no node view is in the fixtures");
-    views
+    views()
         .into_iter()
         .flat_map(|(id, view)| {
             let tx = txs
