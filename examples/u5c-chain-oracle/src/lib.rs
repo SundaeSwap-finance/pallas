@@ -1,7 +1,6 @@
 //! Checks the u5c mapping of a chain against the node that produced it, by state replay, by field comparison and by CBOR key coverage.
 #![cfg(feature = "unstable")]
 
-pub mod block_bytes;
 pub mod compare;
 pub mod coverage;
 pub mod effects;
@@ -10,9 +9,6 @@ pub mod fixtures;
 pub mod ledger;
 pub mod model;
 pub mod node;
-pub mod schema;
-pub mod transaction_view;
-pub mod tx_fields;
 pub mod values;
 
 use std::collections::{HashMap, HashSet};
