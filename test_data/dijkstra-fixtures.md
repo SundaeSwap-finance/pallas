@@ -313,3 +313,58 @@ of its sub transactions.
 
 The keys and hashes were read with Python's `cbor2` and `hashlib` rather than
 with pallas.
+
+## Musashi blocks with the node's views of them
+
+`musashi/` holds what the `pallas-utxorpc` tests compare the v1 mapping
+against: blocks the Musashi node served, the views `cardano-cli` printed of
+their transactions, and the node's protocol parameters.
+
+`musashi/blocks/<block>.block` is lowercase hex of one block as the Musashi
+node's local ChainSync sent it, wrapper and all, no trailing newline. A
+certifying block holds the certified endorser block's transactions in its
+body, as in the section on local ChainSync above. The first eight files were
+captured by 2026-10-14 from the chain that started 2026-09-07, and the other
+thirteen on 2026-11-30 from the chain that started 2026-10-18, both with
+network magic 164. `4277.block` holds the same bytes as `dijkstra2.block`.
+
+| file | slot | block | hash | bytes | tag | txs | why |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 4277.block | 86855 | 4277 | `adb23531ebb61891912e6a4bdabcbaaa053223d2de342eedbaa9b6af4fb526f3` | 1689 | 8 | 1 | a pool registration with a BLS key |
+| 104949.block | 2319629 | 104949 | `2881b7679d271cb356eac1c801006c39eb1de00bdb28eeaa6ad2e8198fe96c98` | 389710 | 8 | 1934 | a Leios certificate with its endorser block's transactions, a direct deposit |
+| 104960.block | 2319827 | 104960 | `60fddae67a1b4caa11318f6a3314c8ffb51dda7d903a691dd07f0023a48c3a7e` | 88565 | 8 | 435 | a sub transaction, body keys 26 and 27 |
+| 104966.block | 2320013 | 104966 | `de611615f406d2dfa36a112c8e6ecff32b641e9227e8f69709386f9a94bfa14e` | 36906 | 8 | 178 | a sub transaction, body keys 26 and 27 |
+| 105475.block | 2330241 | 105475 | `f5136c001ce2dc3e8ed8ae9d2189bb5073191eb529af73b988d4a78304cba8f4` | 1350 | 8 | 1 | a failed transaction with a sub transaction |
+| 105486.block | 2330429 | 105486 | `8435197579c423f8278d627040c6eabef0fc40ae1ef229a3920c982c9e910589` | 1350 | 8 | 1 | a failed transaction with a sub transaction |
+| 106412.block | 2351256 | 106412 | `58ab42cd216d45828856415675992558c159abf9c269f48a9b3c512e60ba0857` | 1512 | 8 | 2 | guards at body key 14, a guard native script, a guarding redeemer |
+| 112090.block | 2489365 | 112090 | `f203240d7c0597cca8eac9c5a1af94e679854ecd2cb1181af1b5cece9ac30db4` | 1440 | 8 | 1 | required top level guards at body key 24 |
+| 142022.block | 3197775 | 142022 | `c634ff1fa6518658032f9475fcfff98c70c642f36395d6e12ed02904db336e63` | 89612 | 8 | 79 | body locations no earlier block holds |
+| 142088.block | 3199473 | 142088 | `2ed67a086acaec7c3b8a947643f854e1041baccc274e95c0d5ba63aef1ddd6f8` | 570128 | 8 | 438 | a Leios certificate with its endorser block's transactions |
+| 168526.block | 3770196 | 168526 | `af6b3f3bebe6e84fe6751d6ba76eceaa944948bb75f0e1351cc83fb82f386dad` | 2102 | 8 | 1 | a transaction with a node view |
+| 168529.block | 3770234 | 168529 | `b891c5938ab9f252b98e54ed783559bd9bddf6f18bfc330ad834f2536ae7e940` | 1988 | 8 | 1 | a transaction with a node view |
+| 168530.block | 3770310 | 168530 | `edcf7335e893ee877fc38c34af6689e9dfa8f20cb7516249ad41ebf8d29c6221` | 1546 | 8 | 1 | a transaction with a node view |
+| 168534.block | 3770369 | 168534 | `3a03e303f6509b88a3dacbc12e4086099802d1414bb00b497345ce0fe0cd6b7e` | 1644 | 8 | 1 | a transaction with a node view |
+| 168535.block | 3770391 | 168535 | `3a199892ed9ad70bbe479d0e05e62efeeee9d91f76381453c25eb7f208705c9e` | 1261 | 8 | 1 | a transaction with a node view |
+| 168545.block | 3770649 | 168545 | `834eb36643ce32f7dd691f5433095cd1bf8c214adc835e40dbf658532865f2dc` | 1160 | 8 | 1 | a transaction with a node view |
+| 168564.block | 3771074 | 168564 | `e33eaf0a0f7e912cbcff118844c086ab3721f0801466ef549897cbf51ec85e0f` | 1297 | 8 | 1 | a transaction with a node view |
+| 168596.block | 3771653 | 168596 | `79166525039d1ae8a148dec781115df91ba2f46288dd25780c3edb9ecc4d3b73` | 1386 | 8 | 1 | a transaction with a node view |
+| 169151.block | 3783186 | 169151 | `b067772cdb2aa4c5911c70f3c909c5f4e89028243aec7c9f04a071b08da0ab2e` | 2581 | 8 | 1 | a transaction with two sub transactions |
+| 169154.block | 3783307 | 169154 | `0494b33b332aa03f380ae6e7040bb241b7d1eb39754bac3632df938ff56b7055` | 1520 | 8 | 1 | a sub transaction with certificates |
+| 169156.block | 3783363 | 169156 | `dda1120c4b0d4446f717966e5e3140e628fd4e3847d3d683f921cd8726dbb782` | 1635 | 8 | 1 | a sub transaction with a withdrawal |
+
+`musashi/views/<transaction>.json` is what `cardano-cli debug transaction view
+--output-json` printed of the transaction its file is named for. Eleven name
+transactions of the blocks above and were printed by cardano-cli 11.3.1.0.
+
+`musashi/transactions/<transaction>.tx` is lowercase hex of an unsigned
+Dijkstra transaction built offline with `cardano-cli dijkstra governance
+action` and `transaction build-raw` from fixed hashes, keys and inputs, so a
+second build writes the same bytes. The two are `ed4ef274...`, which proposes
+every governance action kind with every optional field, and `d781151a...`,
+which proposes them with none, and each has a view beside the eleven.
+
+`musashi/protocol-parameters.json` is `cardano-cli dijkstra query
+protocol-parameters --output-json` from the chain that started 2026-09-07.
+
+Each hash is blake2b-256 of the header CBOR, and the transaction counts were
+read with Python's `cbor2` and `hashlib` rather than with pallas.

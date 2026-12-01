@@ -63,3 +63,7 @@ ledger-oracle-judge.workspace = true
 serde_json.workspace = true
 pretty_assertions = "1.4.0"
 prost = "0.13"
+pallas-addresses.workspace = true
+chrono.workspace = true
+base64 = "0.22.0"
+cddl = "=0.10.6"
