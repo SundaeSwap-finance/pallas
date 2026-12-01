@@ -1,0 +1,64 @@
+{
+    "auxiliary scripts": null,
+    "certificates": null,
+    "collateral inputs": [],
+    "currentTreasuryValue": null,
+    "datums": [],
+    "era": "Dijkstra",
+    "fee": "173629 Lovelace",
+    "governance actions": [],
+    "inputs": [
+        "b7ec11b82781208b9c5e72f77720df3f6e8012e65e5a20d77850791e54d35413#0"
+    ],
+    "metadata": null,
+    "mint": null,
+    "outputs": [
+        {
+            "address": "addr_test1vqnw7fc5htw48c680js249zy8c6j938yaz26vlhmjrl5ylq8ux8h3",
+            "address era": "Shelley",
+            "amount": {
+                "lovelace": 3000000
+            },
+            "datum": null,
+            "network": "Testnet",
+            "payment credential key hash": "26ef2714badd53e3477ca0aa94443e3522c4e4e895a67efb90ff427c",
+            "reference script": null,
+            "stake reference": null
+        },
+        {
+            "address": "addr_test1vqnw7fc5htw48c680js249zy8c6j938yaz26vlhmjrl5ylq8ux8h3",
+            "address era": "Shelley",
+            "amount": {
+                "lovelace": 417514719,
+                "policy f0859b924e5a842cab5308654d5d703a6b736ca6ea6085cd32bac9a1": {
+                    "asset 6465706c6f797375626d6974 (deploysubmit)": 1,
+                    "asset 76657262636865636b (verbcheck)": 3
+                }
+            },
+            "datum": null,
+            "network": "Testnet",
+            "payment credential key hash": "26ef2714badd53e3477ca0aa94443e3522c4e4e895a67efb90ff427c",
+            "reference script": null,
+            "stake reference": null
+        }
+    ],
+    "redeemers": [],
+    "reference inputs": [],
+    "required signers (payment key hashes needed for scripts)": null,
+    "return collateral": null,
+    "scripts": [],
+    "total collateral": null,
+    "treasuryDonation": 0,
+    "validity range": {
+        "lower bound": null,
+        "upper bound": null
+    },
+    "voters": {},
+    "withdrawals": null,
+    "witnesses": [
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"50b6a8c08aaab4f8aa5fe1537aad06c0dc2308310efd2ccaa7a4f1ac37d6ad5b\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"53e4ea6bb57a333448fbfbd697419d2a71ba1fd3b0c7be254a41b785b2b579bc4e58ddf5822375f0ebcafc472bba089cfd5beea4e3fb4ac4f569d85939f56800\")"
+        }
+    ]
+}
