@@ -508,6 +508,26 @@ mod tests {
 
     #[cfg(feature = "unstable")]
     #[test]
+    fn a_block_under_a_praos_header_reads_its_transactions() {
+        let cbor = dijkstra_block(include_str!("../../test_data/dijkstranet-126727.block"));
+        let block = MultiEraBlock::decode(&cbor).expect("invalid cbor");
+
+        assert_eq!(block.era(), Era::Dijkstra);
+        assert_eq!(block.number(), 126727);
+        assert_eq!(block.header().block_body_contains_leios_cert(), None);
+
+        let hashes: Vec<_> = block.txs().iter().map(|tx| tx.hash().to_string()).collect();
+        assert_eq!(
+            hashes,
+            [
+                "5aded5626162eeba270690e57a4741c1be9a37e62d9c7af938f5c5a2d6b7f4ad",
+                "c8ef3e0d778120a05b2ec806bd10a6127bb12e00db9cdd84b48e563a0cf4e6d9",
+            ]
+        );
+    }
+
+    #[cfg(feature = "unstable")]
+    #[test]
     fn auxiliary_data_is_reported_only_where_a_block_carries_it() {
         let with = dijkstra_block(include_str!("../../test_data/dijkstra4.block"));
         let with = MultiEraBlock::decode(&with).expect("invalid cbor");
