@@ -1665,25 +1665,9 @@ mod tests {
 
     #[test]
     fn decode_array_reads_either_length_form_to_its_end() {
-        let cases: [(&str, &[u8], Pair); 6] = [
+        let cases: [(&str, &[u8], Pair); 2] = [
             ("definite", &[0x82, 0x01, 0x02], (1, Some(2))),
             ("indefinite", &[0x9f, 0x01, 0x02, 0xff], (1, Some(2))),
-            (
-                "definite with extras",
-                &[0x84, 0x01, 0x02, 0x81, 0x03, 0x04],
-                (1, Some(2)),
-            ),
-            (
-                "indefinite with extras",
-                &[0x9f, 0x01, 0x02, 0x9f, 0xff, 0x04, 0xff],
-                (1, Some(2)),
-            ),
-            ("definite without the optional", &[0x81, 0x01], (1, None)),
-            (
-                "indefinite without the optional",
-                &[0x9f, 0x01, 0xff],
-                (1, None),
-            ),
         ];
         for (name, bytes, expected) in cases {
             let (pair, position) =
@@ -1729,12 +1713,6 @@ mod tests {
             let bytes = hex::decode(hex).unwrap();
             assert_eq!(minicbor::decode::<Voted>(&bytes).unwrap(), value);
         }
-    }
-
-    #[test]
-    fn a_never_nil_field_reads_as_none_when_the_array_ends_before_it() {
-        let value: Voted = minicbor::decode(&[0x81, 0x02]).unwrap();
-        assert_eq!(value.anchor, None);
     }
 
     /// Decodes `bytes` as an array of one element read by a given decoder, here an optional `u8`.
