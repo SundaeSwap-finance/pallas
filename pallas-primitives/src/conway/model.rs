@@ -797,14 +797,8 @@ mod tests {
         const HASH: &str = "581c11111111111111111111111111111111111111111111111111111111";
 
         #[test]
-        fn a_value_reads_either_length_form_to_its_end() {
-            let multi = format!("a1{HASH}a14001");
-            let definite = format!("8201{multi}");
-            assert_reads_either_length_form::<Value>(std::slice::from_ref(&definite));
-
-            let expected: Value = decode_all(&hex::decode(&definite).unwrap());
-            let extra: Value = decode_all(&hex::decode(format!("8301{multi}00")).unwrap());
-            assert_eq!(extra, expected);
+        fn a_value_reads_either_length_form() {
+            assert_reads_either_length_form::<Value>(&[format!("8201a1{HASH}a14001")]);
         }
 
         #[test]

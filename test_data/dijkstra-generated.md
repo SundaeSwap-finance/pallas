@@ -27,15 +27,12 @@ are what the ledger read from these bytes.
 | body-credential-indefinite.hex | body, cddl, 7 | `{4} [0]` | `a40080018002000481{}` | transaction body |
 | body-drep-indefinite.hex | body, cddl, 20 and 58 | `{4} [0]` of each | `a40080018002000482{}{}` | transaction body |
 | body-datum-option-indefinite.hex | body, cddl, 23 and 71 | `{1} [0] {0}`, `{1} [0] {2}`, `{1} [0] {0}`, `{1} [1] {2}`, the first three from 23 | `a300800182a300{}010002{}a300{}010002{}0200` | transaction body |
-| body-gov-action-indefinite.hex | tx, cddl, 22 | `[0] {20} [0] [0]`, `[0] {20} [0] [1]`, `[0] {20} [0] [2]` | `a4008001800200148184{}{}{}8260` and a zero anchor hash | transaction body |
 | body-voter-indefinite.hex | written by hand | none | whole file | transaction body |
-| body-script-ref-indefinite.hex | body, cddl, 23, and wits, cddl, 24 | `{1} [0] {0}` of the body, `{1} [0]` of the witness set | `a300800181a300{}010003d8184f9f00{}ff0200` | transaction body |
 
 The voter body was written by hand. Its voter key is the indefinite
 constitutional committee voter `9f00581c7ff2...76ff`, the first key under
 `[0] {19}` of tx, cddl, 74, and it votes no with no anchor on one fixed action
-id. The script reference body wraps a cut native script in an indefinite
-array with index 0.
+id.
 
 ## Absent values written as null
 
