@@ -170,7 +170,12 @@ jobs:
           dir=test_data/ledger-records/$LEDGER
           rm -rf "$dir"
           mkdir -p "$dir"
-          for layer in decode mapping networking; do
+          blocks=()
+          for file in test_data/musashi-*.block; do
+            blocks+=("/blocks/${file#test_data/}")
+          done
+          docker run --rm -v "$PWD/test_data:/blocks:ro" "$IMAGE" decode "${blocks[@]}" > "$dir/decode.jsonl"
+          for layer in mapping networking; do
             docker run --rm "$IMAGE" "$layer" > "$dir/$layer.jsonl"
           done
       - uses: actions/upload-artifact@v4
