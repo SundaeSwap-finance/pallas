@@ -539,7 +539,7 @@ mod tests {
         assert_eq!(block.era(), Era::Dijkstra);
         assert_eq!(
             block.hash().to_string(),
-            "1cb41ea9a58a86f7c19740b8f0a94c54ac02dd0ca60d74ee02802cc598fd0eff"
+            "d7a48a807e27eb878a4c77f91a67f77e9457472a2a29854f8b28478fcd732d22"
         );
         assert_eq!(block.header().block_body_contains_leios_cert(), Some(true));
 

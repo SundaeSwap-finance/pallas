@@ -428,7 +428,16 @@ mod tests {
         let as_dijkstra = MultiEraHeader::decode(7, None, &raw).unwrap();
         assert_eq!(as_conway.number(), as_dijkstra.number());
         assert_eq!(as_conway.slot(), as_dijkstra.slot());
-        assert_eq!(as_conway.hash(), as_dijkstra.hash());
+        assert_eq!(
+            as_conway.hash().to_string(),
+            "d0c2a26a0192baf397b75cd38137987d82036c269089362842888279f3e19daf",
+            "the Conway tag hashes the whole header"
+        );
+        assert_eq!(
+            as_dijkstra.hash().to_string(),
+            "37308d7ebcb88d4fb6c0c5fe9c9d7ad7870319f79f64e0a04b629f02ec959df2",
+            "the Dijkstra tag hashes the Leios body and signature"
+        );
 
         assert_eq!(
             as_conway.block_body_contains_leios_cert(),

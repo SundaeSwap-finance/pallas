@@ -338,12 +338,16 @@ fn confirmed_native_proof_matches_signed_transaction() {
     let parent = MultiEraBlock::decode(&parent_bytes).unwrap();
     let inclusion: Value =
         serde_json::from_slice(&std::fs::read(root.join("inclusion.json")).unwrap()).unwrap();
+    // The chain of these blocks names each block by the Blake2b-256 of its whole header.
     assert_eq!(
-        ranking.hash().to_string(),
+        Hasher::<256>::hash(ranking.header().cbor()).to_string(),
         inclusion["block"].as_str().unwrap()
     );
     assert_eq!(ranking.slot(), number(&inclusion["slot"]));
-    assert_eq!(ranking.header().previous_hash(), Some(parent.hash()));
+    assert_eq!(
+        ranking.header().previous_hash(),
+        Some(Hasher::<256>::hash(parent.header().cbor()))
+    );
     assert_eq!(
         ranking.header().block_body_contains_leios_cert(),
         Some(true)

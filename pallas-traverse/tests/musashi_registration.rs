@@ -72,8 +72,9 @@ fn registration_fixtures_match_successful_network_transactions() {
         assert_eq!(block.era(), Era::Dijkstra);
         assert_eq!(block.slot().to_string(), *slot);
         assert_eq!(block.number(), metadata["block_number"].as_u64().unwrap());
+        // The recorded header hash is Blake2b-256 of the whole header.
         assert_eq!(
-            block.hash().to_string(),
+            Hasher::<256>::hash(block.header().cbor()).to_string(),
             metadata["header_hash"].as_str().unwrap()
         );
         let parts = elements(elements(&raw)[1]);

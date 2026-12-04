@@ -1052,17 +1052,17 @@ fn dijkstra_capture_integrity_and_certified_original_input() {
         (
             "control.block",
             1400007,
-            "99fe52870c5c180eff940e90c8154d5d1abfaa19c94a4c78ff1bdfe80ac5474b",
+            "03e0996f992825fff54f0ef8aa9dc428b193dccc740c9037d74dca70502db1b5",
         ),
         (
             "producer-announcement.block",
             1391831,
-            "30ae10c97ff39bd91fa488b15778f622bf64a5436c7e3471dc99492f53928759",
+            "ec52f0d1443744a9b18019ba51caed8342d15e9b42f524d286a8810287241890",
         ),
         (
             "producer-certification.block",
             1391855,
-            "9bc1f11abd20391247270d3ed9c866ed58b379ff5a1957e3df90087965807006",
+            "8a15b444a4943ee46438ae53b74f3fa8803e2da8e6e99efa0b64775f459b7d91",
         ),
     ] {
         let bytes = read(name);
@@ -1093,7 +1093,8 @@ fn dijkstra_capture_integrity_and_certified_original_input() {
     let ah = a.header();
     let ch = c.header();
     assert_eq!(ch.block_body_contains_leios_cert(), Some(true));
-    assert_eq!(ch.previous_hash(), Some(ah.hash()));
+    // The chain of these blocks links each header to the Blake2b-256 of its parent's whole header.
+    assert_eq!(ch.previous_hash(), Some(Hasher::<256>::hash(ah.cbor())));
     let announcement = ah.eb_announcement().unwrap();
     let commitments = read("producer-commitments.hex");
     let body: KeepRaw<native::EndorserBlock> = minicbor::decode(&commitments).unwrap();

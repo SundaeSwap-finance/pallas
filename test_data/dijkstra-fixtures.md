@@ -368,3 +368,33 @@ protocol-parameters --output-json` from the chain that started 2026-09-07.
 
 Each hash is blake2b-256 of the header CBOR, and the transaction counts were
 read with Python's `cbor2` and `hashlib` rather than with pallas.
+
+## A Leios header from the consensus golden tests
+
+The hashes in the tables above are the ones the nodes of those chains
+recorded, blake2b-256 of the whole header. From cardano-ledger
+`7e72138b4b4979d6b3159ea5c3adcd2c290f9e7f` (`SafeToHash` of `Header` in
+`libs/cardano-protocol/src/Cardano/Protocol/Leios/BlockHeader.hs`) and
+ouroboros-consensus `d6856cd1ef9bf303cd73798f5aff6032f555c5d6`
+(`pHeaderHash` of `Praos2`), the hash of a
+header whose body has the Leios form of twelve fields is blake2b-256 of the
+header body's bytes followed by the KES signature's bytes, without the CBOR
+byte string head. A header body of the Praos form of ten fields is still
+hashed whole.
+
+`dijkstra-golden.header` is lowercase hex of the header in
+`ouroboros-consensus-cardano/golden/cardano/CardanoNodeToNodeVersion2/Header_Dijkstra`
+at that consensus commit, the 887 bytes inside its tag 24, no trailing newline.
+`dijkstra-praos-golden.header` is the same file at ouroboros-consensus
+`8307d87dc864faf889a5d6bd5d5536c85fa8aa9e`, the 849 bytes inside its tag 24.
+The expected hash of each is the one in
+`QueryVersion3/CardanoNodeToClientVersion19/Result_Dijkstra_LedgerTip` at the
+same commit.
+
+| file | body fields | hash by the whole header | hash by body and signature | LedgerTip |
+| --- | --- | --- | --- | --- |
+| dijkstra-golden.header | 12 | `a5732680ed1e4a3c686b0fad2c87c0025981a78d15498d84618cd110d73c9b24` | `95c6f1306a2559458c6ebd40da8b953dcad76c624bf645ef5c82002ca7d68928` | body and signature |
+| dijkstra-praos-golden.header | 10 | `31ef52be348085ae4d2d4b1042b46d2bb89305770c386b89c578ee457d5b986d` | `b8b018e0c12340578df632414ba5b57ba30028048bb4259bbc139d53fcac5d59` | whole header |
+
+The tests expect the body and signature hash for every Leios form header of
+the tables above, read with Python's `hashlib` rather than with pallas.
