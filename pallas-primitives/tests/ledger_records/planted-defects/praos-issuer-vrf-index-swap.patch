@@ -1,0 +1,23 @@
+decode: class "block praos" differs first at .header.issuer_vk 10
+decode: class "block praos" disagrees (values) 10
+decode: class "header praos" differs first at .issuer_vk 29
+decode: class "header praos" disagrees (values) 29
+decode: class "header_body praos" differs first at .issuer_vk 29
+decode: class "header_body praos" disagrees (values) 29
+diff --git a/pallas-primitives/src/babbage/model.rs b/pallas-primitives/src/babbage/model.rs
+index 1652d9f5..a96f77f1 100644
+--- a/pallas-primitives/src/babbage/model.rs
++++ b/pallas-primitives/src/babbage/model.rs
+@@ -33,10 +33,10 @@ pub struct HeaderBody {
+     #[n(2)]
+     pub prev_hash: Option<Hash<32>>,
+
+-    #[n(3)]
++    #[n(4)]
+     pub issuer_vkey: Bytes,
+
+-    #[n(4)]
++    #[n(3)]
+     pub vrf_vkey: Bytes,
+
+     #[n(5)]
