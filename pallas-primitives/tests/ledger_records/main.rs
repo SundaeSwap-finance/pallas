@@ -18,7 +18,7 @@ use pallas_codec::minicbor;
 use pallas_codec::utils::{KeepRaw, Nullable};
 use pallas_crypto::hash::Hasher;
 use pallas_primitives::dijkstra as d;
-use pallas_primitives::{BigInt, PlutusData, StakeCredential};
+use pallas_primitives::{BigInt, PlutusData, StakeCredential, VrfCert};
 use serde_json::{Map, Value, json};
 
 /// The rules of `defs.cddl` no recorded value credits, with the reason none
@@ -656,24 +656,76 @@ fn tx(
     ])
 }
 
+fn vrf(x: &VrfCert) -> [(&'static str, Value); 2] {
+    let VrfCert(output, proof) = x;
+    [("vrf_output", cb(output)), ("vrf_proof", cb(proof))]
+}
+
+fn ocert(x: &d::OperationalCert) -> [(&'static str, Value); 4] {
+    let d::OperationalCert {
+        operational_cert_hot_vkey,
+        operational_cert_sequence_number,
+        operational_cert_kes_period,
+        operational_cert_sigma,
+    } = x;
+    [
+        ("ocert_hot_vk", cb(operational_cert_hot_vkey)),
+        ("ocert_n", cb(operational_cert_sequence_number)),
+        ("ocert_kes_period", cb(operational_cert_kes_period)),
+        ("ocert_sigma", cb(operational_cert_sigma)),
+    ]
+}
+
+fn header_body(x: &d::HeaderBody) -> Vec<(&'static str, Value)> {
+    let d::HeaderBody {
+        block_number,
+        slot,
+        prev_hash,
+        issuer_vkey,
+        vrf_vkey,
+        vrf_result,
+        block_body_size,
+        block_body_hash,
+        operational_cert,
+        header_version_info,
+        block_body_contains_leios_cert,
+        eb_references_announcement,
+    } = x;
+    [
+        ("block_no", cb(block_number)),
+        ("slot", cb(slot)),
+        ("prev", cb(prev_hash)),
+        ("issuer_vk", cb(issuer_vkey)),
+        ("vrf_vk", cb(vrf_vkey)),
+    ]
+    .into_iter()
+    .chain(vrf(vrf_result))
+    .chain([
+        ("body_size", cb(block_body_size)),
+        ("body_hash", cb(block_body_hash)),
+    ])
+    .chain(ocert(operational_cert))
+    .chain([
+        ("version", cb(header_version_info)),
+        ("leios_cert", json!(block_body_contains_leios_cert)),
+        ("eb", nullable(eb_references_announcement, cb)),
+    ])
+    .collect()
+}
+
+fn header(x: &KeepRaw<d::Header>) -> Value {
+    let d::Header {
+        header_body: body,
+        body_signature,
+    } = &**x;
+    let mut fields = header_body(body);
+    fields.push(("sig", cb(body_signature)));
+    fields.push(("hash", cb(&Hasher::<256>::hash(x.raw_cbor()))));
+    obj(fields)
+}
+
 fn block(b: &d::Block) -> Value {
-    let h = &b.header.header_body;
-    let header = obj(vec![
-        ("block_no", cb(&h.block_number)),
-        ("slot", cb(&h.slot)),
-        ("prev", cb(&h.prev_hash)),
-        ("issuer_vk", cb(&h.issuer_vkey)),
-        ("vrf_vk", cb(&h.vrf_vkey)),
-        ("vrf", cb(&h.vrf_result)),
-        ("body_size", cb(&h.block_body_size)),
-        ("body_hash", cb(&h.block_body_hash)),
-        ("ocert", cb(&h.operational_cert)),
-        ("version", cb(&h.header_version_info)),
-        ("leios_cert", json!(h.block_body_contains_leios_cert)),
-        ("eb", nullable(&h.eb_references_announcement, cb)),
-        ("sig", cb(&b.header.body_signature)),
-        ("hash", cb(&Hasher::<256>::hash(b.header.raw_cbor()))),
-    ]);
+    let header = header(&b.header);
     let txs = b
         .block_body
         .transactions
@@ -742,6 +794,16 @@ fn read_block(bytes: &[u8]) -> Reading {
     Ok((block(&b), enc(&b), leftover))
 }
 
+fn read_header(bytes: &[u8]) -> Reading {
+    let (h, leftover): (KeepRaw<d::Header>, _) = item(bytes)?;
+    Ok((header(&h), enc(&*h), leftover))
+}
+
+fn read_header_body(bytes: &[u8]) -> Reading {
+    let (b, leftover): (d::HeaderBody, _) = item(bytes)?;
+    Ok((obj(header_body(&b)), enc(&b), leftover))
+}
+
 fn read_eb(bytes: &[u8]) -> Reading {
     let (e, leftover): (d::EndorserBlock, _) = item(bytes)?;
     let dump = omap(e.iter().map(|(h, n)| (cb(h), cb(n))));
@@ -755,6 +817,8 @@ fn reader(kind: &str) -> fn(&[u8]) -> Reading {
         "wits" => read_wits,
         "ppu" => read_ppu,
         "block" => read_block,
+        "header" => read_header,
+        "header_body" => read_header_body,
         "eb" => read_eb,
         k => panic!("the records declare class {k}, which this layer has no reader for"),
     }
@@ -1322,6 +1386,57 @@ fn read(path: &str) -> String {
     std::fs::read_to_string(root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
+/// The first leaf, in path order, at which pallas's value differs from the ledger's.
+fn first_difference(ledger: &Normal, pallas: &Normal) -> Option<(&'static str, String, String)> {
+    let mut diff = Diff::default();
+    compare(Some(ledger), Some(pallas), "", &mut diff);
+    diff.differ.into_iter().next()
+}
+
+/// A value's class with the ledger's and pallas's readings of it, or why pallas has none.
+type ClassReadings<'a> = (&'a str, Result<(Decoded, Decoded), String>);
+
+/// The failure lines naming, for each class, where pallas's reading of the
+/// values whose readings disagree differs from the ledger's, with the number
+/// of values.
+fn leaf_failures<'a>(values: impl IntoIterator<Item = ClassReadings<'a>>) -> Vec<String> {
+    let mut counts: BTreeMap<(&str, String), usize> = BTreeMap::new();
+    for (class, readings) in values {
+        let place = match readings {
+            Ok((ledger, pallas)) => match first_difference(&ledger.value, &pallas.value) {
+                Some((_, path, _)) => format!("differs first at {path}"),
+                None => "differs in its duplicates, reencoding or bytes after it".to_string(),
+            },
+            Err(e) => format!("has no second reading by pallas: {e}"),
+        };
+        *counts.entry((class, place)).or_insert(0) += 1;
+    }
+    counts
+        .into_iter()
+        .map(|((class, place), n)| format!("decode: class {class:?} {place} {n}"))
+        .collect()
+}
+
+/// The ledger's reading and pallas's reading of each row whose values disagree.
+fn disagreeing_values<'r>(
+    judgements: &[comparison::Judgement<'r, WholeInput>],
+) -> Vec<ClassReadings<'r>> {
+    judgements
+        .iter()
+        .filter(|j| j.outcome == Outcome::Disagree(Disagreement::Values))
+        .map(|j| {
+            let readings = match (&j.row.reference, reading(&Decoding.input(j.row))) {
+                (Reference::Accepts(accepted), Ok(pallas)) => {
+                    Ok((Decoded::of_ledger(&accepted.dump), pallas))
+                }
+                (Reference::Refuses(_), _) => Err("the ledger refuses it".to_string()),
+                (_, Err(refusal)) => Err(refusal.error),
+            };
+            (j.row.class.as_str(), readings)
+        })
+        .collect()
+}
+
 /// One line naming where pallas's answer for a row differs from the ledger's.
 fn difference(
     row: &Row,
@@ -1334,9 +1449,7 @@ fn difference(
     }
     match (reference, answer) {
         (Reference::Accepts(want), Answer::Accepts(got)) => {
-            let mut diff = Diff::default();
-            compare(Some(&want.value), Some(&got.value), "", &mut diff);
-            match diff.differ.first() {
+            match first_difference(&want.value, &got.value) {
                 Some((class, path, detail)) => format!("{at}: {class} at {path}: {detail}"),
                 None => format!(
                     "{at}: duplicates {:?}, reencoding {:?}, {} bytes after it",
@@ -1453,6 +1566,7 @@ fn run() {
     );
     examples.values().for_each(|e| println!("{e}"));
     let mut failures = judged.failures();
+    failures.extend(leaf_failures(disagreeing_values(&judged.judgements)));
     failures.extend(coverage.failures());
     failures.extend(credit_failures(&rules, &credit, UNCREDITED, &kinds));
     let listed: Vec<(&str, Allowed)> = differences::LIST
@@ -1521,6 +1635,46 @@ fn a_refused_change_to_a_value_pallas_refuses_disagrees() {
     assert_eq!(
         refused_change(&[0xff], None),
         Outcome::Disagree(Disagreement::OtherReason)
+    );
+}
+
+/// The ledger's reading of a recorded value and pallas's reading of another.
+fn readings(ledger: Value, pallas: Value) -> (Decoded, Decoded) {
+    (Decoded::of_ledger(&ledger), Decoded::of_ledger(&pallas))
+}
+
+#[test]
+fn values_equal_at_every_leaf_name_no_leaf() {
+    let value = json!({ "ocert_n": { "cbor": "01" }, "ocert_kes_period": { "cbor": "02" } });
+    let (ledger, mut pallas) = readings(value.clone(), value);
+    pallas.reencoding = Reencoding::Differs(".ocert_n: a leaf differs".to_string());
+    assert_eq!(leaf_failures([]), Vec::<String>::new());
+    let line =
+        "decode: class \"header leios\" differs in its duplicates, reencoding or bytes after it 1";
+    assert_eq!(
+        leaf_failures([("header leios", Ok((ledger, pallas)))]),
+        [line]
+    );
+}
+
+#[test]
+fn values_that_differ_at_a_leaf_name_its_path() {
+    let ledger = json!({ "issuer_vk": { "cbor": "4100" }, "ocert_n": { "cbor": "01" }, "ocert_kes_period": { "cbor": "02" } });
+    let swapped = json!({ "issuer_vk": { "cbor": "4100" }, "ocert_n": { "cbor": "02" }, "ocert_kes_period": { "cbor": "01" } });
+    let block = |header: &Value| json!({ "header": header, "txs": [] });
+    let header = || Ok(readings(ledger.clone(), swapped.clone()));
+    assert_eq!(
+        leaf_failures([
+            ("header leios", header()),
+            ("header leios", header()),
+            ("block", Ok(readings(block(&ledger), block(&swapped)))),
+            ("header praos", Err("a refusal".to_string())),
+        ]),
+        [
+            "decode: class \"block\" differs first at .header.ocert_kes_period 1",
+            "decode: class \"header leios\" differs first at .ocert_kes_period 2",
+            "decode: class \"header praos\" has no second reading by pallas: a refusal 1",
+        ]
     );
 }
 
