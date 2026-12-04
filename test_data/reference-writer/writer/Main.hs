@@ -50,13 +50,17 @@ import Cardano.Ledger.Dijkstra.TxCert (DijkstraTxCert (..))
 import Cardano.Ledger.Mary.Value (MaryValue (..), MultiAsset (..))
 import Cardano.Ledger.MemoBytes (getMemoRawType)
 import Cardano.Crypto.Hash (hashToBytes)
+import qualified Cardano.Crypto.VRF as VRF
 import Cardano.Ledger.Plutus.Data (Data, Datum (..), binaryDataToData, dataToBinaryData, getPlutusData, hashBinaryData, hashData)
 import qualified Data.Sequence.Strict as StrictSeq
 import Cardano.Ledger.Plutus.Language (Language (..), PlutusBinary (..))
 import Cardano.Ledger.State (StakePoolParams (..), UTxO (..))
 import Cardano.Ledger.TxIn (TxIn)
-import Cardano.Protocol.Crypto (StandardCrypto)
+import Cardano.Protocol.Crypto (StandardCrypto, VRF)
 import qualified Cardano.Protocol.Leios.BlockHeader as Leios
+import qualified Cardano.Protocol.Praos.BlockHeader as Praos
+import Cardano.Protocol.TPraos.OCert (OCert (..))
+import qualified Codec.CBOR.Decoding as Decoding
 import Codec.CBOR.Cuddle.CBOR.Gen (generateFromName)
 import Codec.CBOR.Cuddle.CBOR.Validator (validateCBOR)
 import Codec.CBOR.Cuddle.CBOR.Validator.Trace (
@@ -88,11 +92,14 @@ import qualified Data.ByteString.Char8 as BS8
 import qualified Data.ByteString.Lazy as BSL
 import qualified Data.ByteString.Lazy.Char8 as BSL8
 import qualified Data.ByteString.Short as SBS
-import Control.Monad (unless)
+import Control.Monad (replicateM_, unless)
+import Data.Char (isSpace)
 import Data.Containers.ListUtils (nubOrd)
 import Data.Either (isRight)
 import Data.Foldable (toList)
+import Data.Int (Int64)
 import Data.List (foldl', sortOn)
+import Data.Maybe (fromMaybe)
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as Map
 import qualified Data.OMap.Strict as OMap
@@ -113,11 +120,14 @@ import Test.Cardano.Ledger.Dijkstra.Arbitrary (
   genSmallDijkstraTxsBlockBody,
  )
 import Test.Cardano.Protocol.Leios.BlockHeader.Arbitrary ()
+import Test.Cardano.Protocol.Praos.BlockHeader.Arbitrary ()
 import Test.QuickCheck (Gen, arbitrary, vectorOf)
 import Test.QuickCheck.Gen (unGen)
 import Test.QuickCheck.Random (mkQCGen)
 
 type LeiosBlock = Block (Leios.Header StandardCrypto) DijkstraEra
+
+type PraosBlock = Block (Praos.Header StandardCrypto) DijkstraEra
 
 -- | The kinds of value the writer generates, the endorser block references only at a ledger commit that defines them.
 data Kind
@@ -500,40 +510,82 @@ txD tx =
     , ("aux", opt auxD (tx ^. auxDataTxL))
     ]
 
-blockD :: LeiosBlock -> D
-blockD (Block h b) =
-  let hb = Leios.headerBody h
-   in DO
-        [ ( "header"
-          , DO
-              [ ("block_no", c (Leios.hbBlockNo hb))
-              , ("slot", c (Leios.hbSlotNo hb))
-              , ("prev", c (Leios.hbPrev hb))
-              , ("issuer_vk", c (Leios.hbVk hb))
-              , ("vrf_vk", c (Leios.hbVrfVk hb))
-              , ("vrf", c (Leios.hbVrfRes hb))
-              , ("body_size", c (Leios.hbBodySize hb))
-              , ("body_hash", c (Leios.hbBodyHash hb))
-              , ("ocert", c (Leios.hbOCert hb))
+-- | The output and the proof of a VRF result.
+vrfD :: VRF.CertifiedVRF (VRF StandardCrypto) a -> [(T.Text, D)]
+vrfD r = [("vrf_output", c (VRF.certifiedOutput r)), ("vrf_proof", c (VRF.certifiedProof r))]
+
+-- | The hot key, sequence number, KES period and signature of an operational certificate.
+ocertD :: OCert StandardCrypto -> [(T.Text, D)]
+ocertD o =
+  [ ("ocert_hot_vk", c (ocertVkHot o))
+  , ("ocert_n", c (ocertN o))
+  , ("ocert_kes_period", c (ocertKESPeriod o))
+  , ("ocert_sigma", c (ocertSigma o))
+  ]
+
+-- | The fields of a header body of the Praos form.
+praosBodyD :: Praos.HeaderBody StandardCrypto -> [(T.Text, D)]
+praosBodyD hb =
+  [ ("block_no", c (Praos.hbBlockNo hb))
+  , ("slot", c (Praos.hbSlotNo hb))
+  , ("prev", c (Praos.hbPrev hb))
+  , ("issuer_vk", c (Praos.hbVk hb))
+  , ("vrf_vk", c (Praos.hbVrfVk hb))
+  ]
+    <> vrfD (Praos.hbVrfRes hb)
+    <> [("body_size", c (Praos.hbBodySize hb)), ("body_hash", c (Praos.hbBodyHash hb))]
+    <> ocertD (Praos.hbOCert hb)
+    <> [("version", c (Praos.hbProtVer hb))]
+
+-- | The fields of a header body of the Leios form.
+leiosBodyD :: Leios.HeaderBody StandardCrypto -> [(T.Text, D)]
+leiosBodyD hb =
+  [ ("block_no", c (Leios.hbBlockNo hb))
+  , ("slot", c (Leios.hbSlotNo hb))
+  , ("prev", c (Leios.hbPrev hb))
+  , ("issuer_vk", c (Leios.hbVk hb))
+  , ("vrf_vk", c (Leios.hbVrfVk hb))
+  ]
+    <> vrfD (Leios.hbVrfRes hb)
+    <> [("body_size", c (Leios.hbBodySize hb)), ("body_hash", c (Leios.hbBodyHash hb))]
+    <> ocertD (Leios.hbOCert hb)
+    <> [
 #if MIN_VERSION_cardano_protocol(0,3,0)
-              , ("version", c (Leios.hbVersionInfo hb))
+         ("version", c (Leios.hbVersionInfo hb))
 #else
-              , ("version", c (Leios.hbProtVer hb))
+         ("version", c (Leios.hbProtVer hb))
 #endif
-              , ("leios_cert", DB (Leios.hbBlockBodyContainsLeiosCert hb))
+       , ("leios_cert", DB (Leios.hbBlockBodyContainsLeiosCert hb))
 #if MIN_VERSION_cardano_protocol(0,3,0)
-              , ("eb", opt c (Leios.hbEbReferencesAnnouncement hb))
+       , ("eb", opt c (Leios.hbEbReferencesAnnouncement hb))
 #else
-              , ("eb", opt c (Leios.hbEbAnnouncement hb))
+       , ("eb", opt c (Leios.hbEbAnnouncement hb))
 #endif
-              , ("sig", c (encodeFixedSized (Leios.headerSig h)))
-              , ("hash", c (Leios.headerHash h))
-              ]
-          )
-        , ("txs", DL (map txD (toList (b ^. txSeqBlockBodyL))))
-        , ("leios_cert", opt c (b ^. leiosCertBlockBodyL))
-        , ("peras_cert", opt c (b ^. perasCertBlockBodyL))
-        ]
+       ]
+
+-- | The fields of a header of the Praos form, its signature and its hash.
+praosHeaderD :: Praos.Header StandardCrypto -> D
+praosHeaderD h =
+  DO $
+    praosBodyD (Praos.headerBody h)
+      <> [("sig", c (encodeFixedSized (Praos.headerSig h))), ("hash", c (Praos.headerHash h))]
+
+-- | The fields of a header of the Leios form, its signature and its hash.
+leiosHeaderD :: Leios.Header StandardCrypto -> D
+leiosHeaderD h =
+  DO $
+    leiosBodyD (Leios.headerBody h)
+      <> [("sig", c (encodeFixedSized (Leios.headerSig h))), ("hash", c (Leios.headerHash h))]
+
+-- | A block with its header as the given function reads it.
+blockD :: (h -> D) -> Block h DijkstraEra -> D
+blockD headerD (Block h b) =
+  DO
+    [ ("header", headerD h)
+    , ("txs", DL (map txD (toList (b ^. txSeqBlockBodyL))))
+    , ("leios_cert", opt c (b ^. leiosCertBlockBodyL))
+    , ("peras_cert", opt c (b ^. perasCertBlockBodyL))
+    ]
 
 #if MIN_VERSION_cardano_ledger_dijkstra(0,5,0)
 ebD :: EbReferences -> D
@@ -560,7 +612,7 @@ reading = \case
   KBody -> annotated @(TxBody TopTx DijkstraEra) topBodyD
   KWits -> annotated @(TxWits DijkstraEra) witsD
   KPpu -> plain @(PParamsUpdate DijkstraEra) c
-  KBlock -> annotated @LeiosBlock blockD
+  KBlock -> annotated @LeiosBlock (blockD leiosHeaderD)
 #if MIN_VERSION_cardano_ledger_dijkstra(0,5,0)
   KEb -> plain @EbReferences ebD
 #endif
@@ -609,6 +661,62 @@ decodeKinds =
 #endif
   ]
 
+-- | The header classes of the decode records in each header form, each with
+-- the value drawn for it and the ledger's reading of it.
+headerKinds :: [(T.Text, Gen BS.ByteString, BS.ByteString -> Either T.Text D)]
+headerKinds =
+  [ ("header praos", serialize' ver <$> praos, praosHeaderReading)
+  , ("header_body praos", serialize' ver . Praos.headerBody <$> praos, praosBodyReading)
+  , ("header leios", serialize' ver <$> leios, annotated @(Leios.Header StandardCrypto) leiosHeaderD)
+  , ("header_body leios", serialize' ver . Leios.headerBody <$> leios, annotated @(Leios.HeaderBody StandardCrypto) (DO . leiosBodyD))
+  , ("block praos", serialize' ver <$> (Block <$> praos <*> genSmallDijkstraTxsBlockBody :: Gen PraosBlock), annotated @PraosBlock (blockD praosHeaderD))
+  ]
+  where
+    praos = arbitrary @(Praos.Header StandardCrypto)
+    leios = arbitrary @(Leios.Header StandardCrypto)
+
+-- | The ledger's reading of a header, and of a header body, of the Praos form.
+praosHeaderReading, praosBodyReading :: BS.ByteString -> Either T.Text D
+praosHeaderReading = annotated @(Praos.Header StandardCrypto) praosHeaderD
+praosBodyReading = plain @(Praos.HeaderBody StandardCrypto) (DO . praosBodyD)
+
+-- | The bytes of the element at an index of a definite array.
+elementAt :: Int -> BS.ByteString -> Either String BS.ByteString
+elementAt n bs = case CBOR.deserialiseFromBytes offsets (BSL.fromStrict bs) of
+  Left e -> Left (show e)
+  Right (_, (start, end)) -> Right (BS.take (fromIntegral (end - start)) (BS.drop (fromIntegral start) bs))
+  where
+    offsets :: Decoding.Decoder s (Int64, Int64)
+    offsets = do
+      _ <- Decoding.decodeListLen
+      replicateM_ n CBOR.decodeTerm
+      start <- Decoding.peekByteOffset
+      _ <- CBOR.decodeTerm
+      end <- Decoding.peekByteOffset
+      pure (start, end)
+
+-- | The bytes of the header of a Dijkstra block, from the hex of the block in its era wrapper.
+chainHeader :: BS.ByteString -> Either String BS.ByteString
+chainHeader hex = do
+  bytes <- B16.decode (BS8.filter (not . isSpace) hex)
+  era <- elementAt 0 bytes
+  unless (era == BS.singleton 8) $ Left ("the era wrapper names era " <> show (BS.unpack era) <> ", not Dijkstra")
+  elementAt 1 bytes >>= elementAt 0
+
+-- | The name of a chain block, its file name without the extension.
+chainName :: FilePath -> T.Text
+chainName path = let file = T.takeWhileEnd (/= '/') (T.pack path) in fromMaybe file (T.stripSuffix ".block" file)
+
+-- | The headers and header bodies of chain blocks, each given as its path and
+-- the hex of the block, with the ledger's reading of each by the Praos reader.
+chainOuts :: [(FilePath, BS.ByteString)] -> [Out]
+chainOuts blocks =
+  [ Out class_ (record class_ (chainName path) bs (reading_ bs) mempty)
+  | (class_, part, reading_) <- [("header praos", Right, praosHeaderReading), ("header_body praos", elementAt 0, praosBodyReading)]
+  , (path, hex) <- blocks
+  , let bs = either (\e -> error (path <> ": " <> e)) id (chainHeader hex >>= part)
+  ]
+
 -- | The sources of generated values, each with the number of values drawn from it.
 sources :: [(String, Int)]
 sources = [("arb", 10), ("cddl", 30), ("cddl-plain", 30)]
@@ -617,10 +725,11 @@ sources = [("arb", 10), ("cddl", 30), ("cddl-plain", 30)]
 changedKinds :: [(T.Text, Kind)]
 changedKinds = [("body", KBody), ("wits", KWits), ("ppu", KPpu), ("block", KBlock), ("tx", KTx)]
 
--- | The number of values drawn of each changed kind, and of each zapped kind.
-changedDraws, zappedDraws :: Int
+-- | The number of values drawn of each changed kind, of each zapped kind and of each header class.
+changedDraws, zappedDraws, headerDraws :: Int
 changedDraws = 300
 zappedDraws = 30
+headerDraws = 10
 
 -- | The forms other than the shortest that a whole changed value is written in, each with its kind of change.
 wholeForms :: [(T.Text, Mutation.Form)]
@@ -735,10 +844,12 @@ changed root excluded = [out | (_, _, out) <- sortOn (\(_, order, _) -> order) (
     smaller new@(size, _, _) old@(size', _, _) = if size < size' then new else old
 
 -- | Prints the decode records: of the values each source draws for each kind,
--- from seed 1 at sizes 1 to 10, every one the ledger decodes, then the zapped
--- and the changed values with the ledger's answer for each.
-decodeRecords :: IO ()
-decodeRecords = do
+-- from seed 1 at sizes 1 to 10, every one the ledger decodes, then the values
+-- drawn for each header class and the headers of the given chain blocks, then
+-- the zapped and the changed values with the ledger's answer for each.
+decodeRecords :: [FilePath] -> IO ()
+decodeRecords paths = do
+  blocks <- mapM (\path -> (,) path <$> BS.readFile path) paths
   root <- either error pure (resolveHuddle dijkstraCDDL)
   let spec = plainRoot root
       gen source k i = case source of
@@ -754,7 +865,14 @@ decodeRecords = do
               variant = T.pack (source <> " " <> show i)
         , Right d <- [reading k bs]
         ]
-      outs = generated <> zapped root <> changed root unmarked
+      headers =
+        [ Out name (record name (T.pack ("arb " <> show i)) bs (reading_ bs) mempty)
+        | (name, value, reading_) <- headerKinds
+        , i <- [0 .. headerDraws - 1]
+        , let bs = unGen value (mkQCGen (1 + i)) (1 + i `mod` 10)
+        ]
+          <> chainOuts blocks
+      outs = generated <> headers <> zapped root <> changed root unmarked
       tops = map (ruleOf . snd) changedKinds
       within = Mutation.reachable root (map Name tops)
       targets =
@@ -764,8 +882,10 @@ decodeRecords = do
              , Set.member n within
              , not (null (Mutation.kinds s))
              ]
-      extra = "targets" .= targets
-  header "decode" (map fst decodeKinds <> sortOn T.toLower (nubOrd (drop (length generated) (map outClass outs)))) extra
+      inputs = "values drawn at this ledger commit, and the headers of the chain blocks " <> T.unwords (map (chainName . fst) blocks) <> " read by its Praos header reader"
+      extra = "targets" .= targets <> "inputs" .= (inputs :: T.Text)
+      headerClasses = [name | (name, _, _) <- headerKinds]
+  header "decode" (map fst decodeKinds <> headerClasses <> sortOn T.toLower (nubOrd (drop (length generated + length headers) (map outClass outs)))) extra
   mapM_ (line . outRecord) outs
 
 -- Networking records -------------------------------------------------------------
@@ -1062,8 +1182,8 @@ validationRecords path = do
 main :: IO ()
 main =
   getArgs >>= \case
-    ["decode"] -> decodeRecords
+    ("decode" : blocks) -> decodeRecords blocks
     ["validation", records] -> validationRecords records
     ["networking"] -> networkingRecords
     ["mapping"] -> mappingRecords
-    _ -> error "usage: reference-writer decode | validation RECORDS | networking | mapping"
+    _ -> error "usage: reference-writer decode [BLOCK...] | validation RECORDS | networking | mapping"
