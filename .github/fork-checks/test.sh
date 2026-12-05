@@ -118,6 +118,25 @@ cp "$units/u.table" "$units/v.table"
 check unit-ambiguous "$(run bash "$here/unit.sh" "$repo" "$head" "$base" "$units")" fail "$t/out" "VERDICT unit: AMBIGUOUS"
 rm "$units/v.table"
 
+# pinned-tests.sh
+check pinned-tests-not-applicable "$(run bash "$here/pinned-tests.sh" "$repo" "$head" "$base")" pass "$t/out" \
+  "VERDICT pinned-tests: NOT-APPLICABLE at $head, which defines none of ArrayFields skip_array_rest"
+codec="$t/codec"
+git init -q "$codec"
+mkdir -p "$codec/pallas-codec/src"
+printf 'pub struct ArrayFields<'"'"'a, '"'"'b> {}\npub fn skip_array_rest() {}\n' > "$codec/pallas-codec/src/utils.rs"
+git -C "$codec" add -A && git -C "$codec" -c user.name=t -c user.email=t@t commit -q -m base
+codec_base=$(git -C "$codec" rev-parse HEAD)
+echo '// a change' >> "$codec/pallas-codec/src/utils.rs"
+git -C "$codec" -c user.name=t -c user.email=t@t commit -q -am change
+codec_head=$(git -C "$codec" rev-parse HEAD)
+check pinned-tests-plant-does-not-apply "$(run bash "$here/pinned-tests.sh" "$codec" "$codec_head" "$codec_base")" fail "$t/out" "VERDICT rule-28: NO-PLANT-APPLIES"
+printf 'echo "VERDICT rule-28: INSTANCES $N"\n' > "$t/rule-28-stub.sh"
+check pinned-tests-none "$(N=0 RULE_28="$t/rule-28-stub.sh" run bash "$here/pinned-tests.sh" "$codec" "$codec_head" "$codec_base")" pass "$t/out" "VERDICT pinned-tests: NONE at $codec_head"
+check pinned-tests-instances "$(N=1 RULE_28="$t/rule-28-stub.sh" run bash "$here/pinned-tests.sh" "$codec" "$codec_head" "$codec_base")" fail "$t/out" "VERDICT pinned-tests: FAILED (VERDICT rule-28: INSTANCES 1"
+printf 'diff --git a/x.rs b/x.rs\n--- a/x.rs\n+++ b/x.rs\n@@ -1 +1 @@\n-a\n+b\n' > "$t/no-items.patch"
+check pinned-tests-no-items "$(REFUSAL="$t/no-items.patch" run bash "$here/pinned-tests.sh" "$repo" "$head" "$base")" fail "$t/out" "VERDICT pinned-tests: NO-ITEMS"
+
 # conclude.sh
 printf 'jobs:\n  a: {}\n  b: {}\n  verdict: {}\n' > "$t/workflow.yml"
 export WORKFLOW="$t/workflow.yml" JOB=verdict

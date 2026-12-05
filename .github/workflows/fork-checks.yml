@@ -158,10 +158,7 @@ jobs:
           shared-key: test
           save-if: false
       - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
-      - working-directory: tree
-        run: |
-          bash ../checks/.github/fork-checks/maintainer-rules/rule-28.sh "$(git merge-base "$BASE_SHA" "$SHA")" | tee ../rule-28.log || true
-          grep -qx 'VERDICT rule-28: INSTANCES 0' ../rule-28.log
+      - run: bash checks/.github/fork-checks/pinned-tests.sh tree "$SHA" "$BASE_SHA"
 
   plants:
     name: Plants (${{ matrix.group }}) [R6 R7]
