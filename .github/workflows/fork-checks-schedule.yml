@@ -1,0 +1,37 @@
+name: Fork checks schedule
+
+# Dispatches the fork checks at each head in .github/fork-checks/heads whose latest ci-passed does not name the live main and base.
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+concurrency:
+  group: fork-checks-schedule
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  dispatch:
+    name: Dispatch stale heads
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERDICT_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/fork-checks
+      - run: bash .github/fork-checks/schedule.sh .github/fork-checks/heads
