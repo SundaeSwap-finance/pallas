@@ -3,6 +3,7 @@ run-name: Fork checks of ${{ inputs.sha }} on ${{ inputs.base }}
 
 # Judges one commit of the fork network against its base and posts the verdict as the ci-passed check run at that commit.
 # Every job name ends with the rows of the readiness verdict it answers, and [CI] marks a job of the upstream CI workflow.
+# Each Rust cache step restores the cache that the CI workflow's job of its shared-key saves on main, and saves nothing.
 
 on:
   workflow_dispatch:
@@ -153,7 +154,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: tree
+          workspaces: tree -> ../target
+          shared-key: test
+          save-if: false
+      - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
       - working-directory: tree
         run: |
           bash ../checks/.github/fork-checks/maintainer-rules/rule-28.sh "$(git merge-base "$BASE_SHA" "$SHA")" | tee ../rule-28.log || true
@@ -210,7 +214,9 @@ jobs:
           repository: ${{ env.VERDICT_REPO }}
           ref: ${{ needs.start.outputs.checks }}
           path: checks
-          sparse-checkout: .github/fork-checks
+          sparse-checkout: |
+            .github/fork-checks
+            .github/workflows
       - run: bash checks/.github/fork-checks/test.sh
       - run: bash checks/.github/fork-checks/maintainer-rules/run.sh --self-test
 
@@ -275,7 +281,10 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: tree
+          workspaces: tree -> ../target
+          shared-key: clippy
+          save-if: false
+      - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
       - working-directory: tree
         run: cargo clippy --workspace --all-targets -- -D warnings
 
@@ -298,7 +307,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: tree
+          workspaces: tree -> ../target
+          shared-key: docs
+          save-if: false
+      - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
       - working-directory: tree
         run: cargo doc --workspace --no-deps
 
@@ -324,7 +336,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: tree
+          workspaces: tree -> ../target
+          shared-key: test
+          save-if: false
+      - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
       - name: Build
         working-directory: tree
         run: cargo build --workspace --all-targets
@@ -365,7 +380,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: tree
+          workspaces: tree -> ../target
+          shared-key: features
+          save-if: false
+      - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
       - working-directory: tree
         run: cargo check --workspace --all-targets ${{ matrix.flags }}
 
@@ -387,7 +405,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: tree
+          workspaces: tree -> ../target
+          shared-key: isolated-features
+          save-if: false
+      - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
       - working-directory: tree
         run: cargo check -p pallas-primitives --no-default-features
 
@@ -409,7 +430,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.88
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: tree
+          workspaces: tree -> ../target
+          shared-key: msrv
+          save-if: false
+      - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
       - working-directory: tree
         run: cargo check --workspace --all-targets
 
@@ -430,9 +454,6 @@ jobs:
           sparse-checkout: .github/fork-checks
       - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: tree
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-semver-checks
@@ -474,10 +495,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: nightly-2026-05-25
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: tree
-          shared-key: public-api-diff
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-public-api@0.52.0

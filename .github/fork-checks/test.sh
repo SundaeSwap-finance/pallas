@@ -233,6 +233,32 @@ printf 'jobs:\n  ci-fmt: {}\n  mirror: {}\n' > "$t/ours.yml"
 check ci-jobs-unmirrored "$(run bash "$here/ci-jobs.sh" "$t/ci.yml" "$t/ours.yml")" fail "$t/out" "UNMIRRORED test"
 check ci-jobs-no-file "$(run bash "$here/ci-jobs.sh" "$t/absent.yml" "$t/ours.yml")" fail "$t/out" "VERDICT ci-jobs: NO-JOBS"
 
+# caches.sh
+cat > "$t/ci.yml" <<'YML'
+jobs:
+  clippy:
+    steps:
+      - uses: Swatinem/rust-cache@v2
+  public-api:
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: Swatinem/rust-cache@v2
+YML
+cache_job() {
+  printf '  %s:\n    steps:\n      - uses: Swatinem/rust-cache@v2\n        with:\n          workspaces: %s\n          shared-key: %s\n' "$1" "$2" "$3"
+  [ -n "$4" ] && printf '          save-if: %s\n' "$4"
+  printf '      - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"\n'
+}
+{ echo 'jobs:'; cache_job ci-clippy 'tree -> ../target' clippy false; } > "$t/ours.yml"
+check caches-restore-only "$(run bash "$here/caches.sh" "$t/ours.yml" "$t/ci.yml")" pass "$t/out" "VERDICT caches: RESTORE-ONLY 1 of 1"
+{ echo 'jobs:'; cache_job ci-clippy 'tree -> ../target' clippy ''; } > "$t/ours.yml"
+check caches-saves "$(run bash "$here/caches.sh" "$t/ours.yml" "$t/ci.yml")" fail "$t/out" "SAVES ci-clippy"
+{ echo 'jobs:'; cache_job ci-public-api 'tree -> ../target' public-api false; } > "$t/ours.yml"
+check caches-unsaved-key "$(run bash "$here/caches.sh" "$t/ours.yml" "$t/ci.yml")" fail "$t/out" "UNSAVED-KEY ci-public-api 'public-api'"
+{ echo 'jobs:'; cache_job ci-clippy tree clippy false; } > "$t/ours.yml"
+check caches-other-target "$(run bash "$here/caches.sh" "$t/ours.yml" "$t/ci.yml")" fail "$t/out" "OTHER-TARGET ci-clippy"
+check caches-workflow "$(run bash "$here/caches.sh" "$here/../workflows/fork-checks.yml" "$here/../workflows/ci.yml")" pass "$t/out" "VERDICT caches: RESTORE-ONLY"
+
 if [ "$n" -gt 0 ] && [ "$ok" -eq "$n" ]; then
   echo "VERDICT test: PASSED $ok of $n"
 else
