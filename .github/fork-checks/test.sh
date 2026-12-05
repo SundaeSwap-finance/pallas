@@ -117,7 +117,7 @@ check unit-no-table "$(run bash "$here/unit.sh" "$repo" "$head" "$base" "$units"
 cat > "$units/u.table" <<TABLE
 # first ${head:0:9}
 fixes|-|10|echo "VERDICT fixes: COVERED 0 of 0"|VERDICT fixes: COVERED
-r21-stub|-|10|cat \$RUN_DIR/u.data|VERDICT data: OK
+ledger-stub|-|10|cat \$RUN_DIR/u.data|VERDICT data: OK
 range|-|10|echo "VERDICT range: \$UNIT_BASE..\$UNIT_HEAD"|VERDICT range: $base..$head
 TABLE
 echo 'VERDICT data: OK' > "$units/u.data"
@@ -125,10 +125,10 @@ check unit-runs "$(run bash "$here/unit.sh" "$repo" "$head" "$base" "$units")" p
 rm "$units/u.data"
 check unit-missing-path "$(run bash "$here/unit.sh" "$repo" "$head" "$base" "$units")" fail "$t/out" "MISSING \$RUN_DIR/u.data"
 echo 'VERDICT data: OK' > "$units/u.data"
-grep -v '^r21-' "$units/u.table" > "$units/u.next" && mv "$units/u.next" "$units/u.table"
-check unit-no-r21 "$(run bash "$here/unit.sh" "$repo" "$head" "$base" "$units")" fail "$t/out" "VERDICT unit: NO-R21-ROW"
-echo '# r21 exclude no ledger reading exists for this stub' >> "$units/u.table"
-check unit-r21-excluded "$(run bash "$here/unit.sh" "$repo" "$head" "$base" "$units")" pass "$t/out" "RUN rows=2 passed=2 failed=0"
+grep -v '^ledger-' "$units/u.table" > "$units/u.next" && mv "$units/u.next" "$units/u.table"
+check unit-no-ledger "$(run bash "$here/unit.sh" "$repo" "$head" "$base" "$units")" fail "$t/out" "VERDICT unit: NO-LEDGER-ROW"
+echo '# ledger exclude no ledger reading exists for this stub' >> "$units/u.table"
+check unit-ledger-excluded "$(run bash "$here/unit.sh" "$repo" "$head" "$base" "$units")" pass "$t/out" "RUN rows=2 passed=2 failed=0"
 grep -v '^fixes|' "$units/u.table" > "$units/u.next" && cp "$units/u.table" "$t/u.keep" && mv "$units/u.next" "$units/u.table"
 check unit-no-fixes "$(run bash "$here/unit.sh" "$repo" "$head" "$base" "$units")" fail "$t/out" "VERDICT unit: NO-FIXES-ROW"
 mv "$t/u.keep" "$units/u.table"
@@ -309,6 +309,20 @@ check caches-unsaved-key "$(run bash "$here/caches.sh" "$t/ours.yml" "$t/ci.yml"
 { echo 'jobs:'; cache_job ci-clippy tree clippy false; } > "$t/ours.yml"
 check caches-other-target "$(run bash "$here/caches.sh" "$t/ours.yml" "$t/ci.yml")" fail "$t/out" "OTHER-TARGET ci-clippy"
 check caches-workflow "$(run bash "$here/caches.sh" "$here/../workflows/fork-checks.yml" "$here/../workflows/ci.yml")" pass "$t/out" "VERDICT caches: RESTORE-ONLY"
+
+# names.sh
+named_jobs() { echo 'jobs:'; for name in "$@"; do printf '  j%s:\n    name: "%s"\n' "${#name}" "$name"; done; }
+named_jobs 'Start' 'Tests that pin unchecked input' 'test (${{ matrix.os }}) [CI]' 'semver-checks (stable build) [CI]' > "$t/ours.yml"
+check names-plain "$(run bash "$here/names.sh" "$t/ours.yml")" pass "$t/out" "VERDICT names: PLAIN 4 of 4"
+named_jobs 'Start [R1]' > "$t/ours.yml"
+check names-row-id "$(run bash "$here/names.sh" "$t/ours.yml")" fail "$t/out" "NOT-PLAIN j10 'Start [R1]'"
+named_jobs 'Rule 28 at the head' > "$t/ours.yml"
+check names-number "$(run bash "$here/names.sh" "$t/ours.yml")" fail "$t/out" "NOT-PLAIN j19 'Rule 28 at the head'"
+printf 'jobs:\n  start:\n    runs-on: ubuntu-latest\n' > "$t/ours.yml"
+check names-unnamed "$(run bash "$here/names.sh" "$t/ours.yml")" fail "$t/out" "NOT-PLAIN start ''"
+check names-no-file "$(run bash "$here/names.sh" "$t/absent.yml")" fail "$t/out" "VERDICT names: UNREADABLE"
+check names-workflow "$(run bash "$here/names.sh" "$here/../workflows/fork-checks.yml")" pass "$t/out" "VERDICT names: PLAIN"
+check names-schedule-workflow "$(run bash "$here/names.sh" "$here/../workflows/fork-checks-schedule.yml")" pass "$t/out" "VERDICT names: PLAIN"
 
 if [ "$n" -gt 0 ] && [ "$ok" -eq "$n" ]; then
   echo "VERDICT test: PASSED $ok of $n"

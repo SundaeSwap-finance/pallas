@@ -9,4 +9,4 @@ probe-header-at-fix|6cae88439|1800|cargo test -p pallas-traverse --features unst
 fixes|-|60|bash $CHECKS/fixes.sh $REPO $UNIT_BASE $UNIT_HEAD $TABLE|VERDICT fixes: COVERED
 #
 # The header fields the head reads, compared with the ledger's reading of the same blocks in test_data/dijkstranet-header-readings.txt.
-r21-header-readings|-|1800|cd $REPO && cargo test -p pallas-primitives --features unstable dijkstranet_blocks_decode_with_their_ids_and_reencode|test result: ok. 1 passed
+ledger-header-readings|-|1800|cd $REPO && cargo test -p pallas-primitives --features unstable dijkstranet_blocks_decode_with_their_ids_and_reencode|test result: ok. 1 passed

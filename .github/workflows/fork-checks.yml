@@ -2,7 +2,7 @@ name: Fork checks
 run-name: Fork checks of ${{ inputs.sha }} on ${{ inputs.base }}
 
 # Judges one commit of the fork network against its base and posts the verdict as the ci-passed check run at that commit.
-# Every job name ends with the rows of the readiness verdict it answers, and [CI] marks a job of the upstream CI workflow.
+# A job name ending in [CI] marks a job of the upstream CI workflow.
 # Each Rust cache step restores the cache that the CI workflow's job of its shared-key saves on main, and saves nothing.
 
 on:
@@ -48,7 +48,7 @@ defaults:
 
 jobs:
   start:
-    name: Start [R1]
+    name: Start
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -86,7 +86,7 @@ jobs:
         run: echo "groups=$(bash checks/.github/fork-checks/plants.sh groups)" | tee -a "$GITHUB_OUTPUT"
 
   range:
-    name: Range [R1 R2]
+    name: Range
     needs: start
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -103,7 +103,7 @@ jobs:
       - run: bash checks/.github/fork-checks/range.sh tree "$SHA" "$BASE_SHA"
 
   merge:
-    name: Merge [R22]
+    name: Merge
     needs: start
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -120,7 +120,7 @@ jobs:
       - run: bash checks/.github/fork-checks/merge.sh tree "$SHA" "$BASE_SHA"
 
   rules:
-    name: Rules [R6 R8]
+    name: Maintainer rules
     needs: start
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -137,7 +137,7 @@ jobs:
       - run: bash checks/.github/fork-checks/rules.sh tree "$SHA" "$BASE_SHA"
 
   rule-28:
-    name: Rule 28 at the head [R6 R8]
+    name: Tests that pin unchecked input
     needs: start
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -161,7 +161,7 @@ jobs:
       - run: bash checks/.github/fork-checks/pinned-tests.sh tree "$SHA" "$BASE_SHA"
 
   plants:
-    name: Plants (${{ matrix.group }}) [R6 R7]
+    name: Rule checks on plants (${{ matrix.group }})
     needs: start
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -183,7 +183,7 @@ jobs:
       - run: bash checks/.github/fork-checks/plants.sh tree "${{ matrix.group }}"
 
   unit:
-    name: Unit rows [R3 R13 R21]
+    name: Unit rows
     needs: start
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -201,7 +201,7 @@ jobs:
       - run: bash checks/.github/fork-checks/unit.sh tree "$SHA" "$BASE_SHA" checks/.github/fork-checks/units
 
   self-test:
-    name: Self test [R7]
+    name: Self test
     needs: start
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -436,7 +436,7 @@ jobs:
 
   # The two API jobs compare the head with the merge base of its base, built without unstable, for every base.
   ci-semver-checks:
-    name: semver-checks (stable build) [CI R4 v1]
+    name: semver-checks (stable build) [CI]
     needs: start
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -458,7 +458,7 @@ jobs:
         run: cargo semver-checks --workspace --exclude pallas-network2 --baseline-rev "$(git merge-base "$BASE_SHA" "$SHA")" --release-type minor
 
   ci-public-api:
-    name: public-api (${{ matrix.crate }}) [CI R4 v1]
+    name: public-api (${{ matrix.crate }}) [CI]
     needs: start
     runs-on: ubuntu-latest
     timeout-minutes: 60

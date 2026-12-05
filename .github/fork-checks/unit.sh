@@ -2,7 +2,7 @@
 # Finds the rows table of the unit a head belongs to and runs it, after checking that every path the table names exists.
 # Usage: bash unit.sh <repo> <head sha> <base sha> <units dir>
 # A unit's table names the first commit of its range in a line "# first <commit>".
-# It holds a row named "fixes", and a row whose name starts with "r21-" or a line "# r21 exclude <reason>".
+# It holds a row named "fixes", and a row comparing the head with the ledger's reading, whose name starts with "ledger-", or a line "# ledger exclude <reason>".
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo=${1:?repo}; head=${2:?head}; base=${3:?base}; units=${4:?units dir}
@@ -32,5 +32,5 @@ done < <(grep -v '^#' "$table" | grep -oE '\$(RUN_DIR|CHECKS)/[A-Za-z0-9_./-]+' 
 [ "$missing" -eq 0 ] || { echo "VERDICT unit: MISSING-PATHS $missing of $named"; exit 1; }
 echo "PATHS $named named, all present"
 grep -q '^fixes|' "$table" || { echo "VERDICT unit: NO-FIXES-ROW"; exit 1; }
-grep -qE '^r21-[^|]*\||^# r21 exclude [^ ]' "$table" || { echo "VERDICT unit: NO-R21-ROW"; exit 1; }
+grep -qE '^ledger-[^|]*\||^# ledger exclude [^ ]' "$table" || { echo "VERDICT unit: NO-LEDGER-ROW"; exit 1; }
 UNIT_BASE=$mb UNIT_HEAD=$head bash "$here/maintainer-rules/run.sh" "$table" "$repo"
