@@ -32,13 +32,14 @@ case ${1:-} in
     if [ -z "$base_sha" ]; then
       gh api -X POST "repos/$repo/check-runs" -f name=ci-passed -f head_sha="$sha" -f status=completed -f conclusion=failure \
         -f external_id="$(external_id "$checks" unresolved "$base")" -f details_url="$url" \
-        -f "output[title]=base unresolved" -f "output[summary]=The base $base did not resolve." -q .id >&2
+        -f "output[title]=base unresolved" -f "output[summary]=The base $base did not resolve. Run $url" -q .id >&2
       log "VERDICT post: FAILURE the base $base did not resolve"
       echo "check-run="
       exit 1
     fi
     id=$(gh api -X POST "repos/$repo/check-runs" -f name=ci-passed -f head_sha="$sha" -f status=in_progress \
-      -f external_id="$(external_id "$checks" "$base_sha" "$base")" -f details_url="$url" -q .id) \
+      -f external_id="$(external_id "$checks" "$base_sha" "$base")" -f details_url="$url" \
+      -f "output[title]=in progress" -f "output[summary]=Checks $checks on $base at $base_sha. Run $url" -q .id) \
       || { log "VERDICT post: ERROR the in_progress post failed"; echo "check-run="; exit 1; }
     log "VERDICT post: IN-PROGRESS check run $id"
     echo "check-run=$id"
@@ -60,7 +61,7 @@ case ${1:-} in
       log "VERDICT post: WITHHELD the base $base moved from ${base_sha:-unresolved} to ${now:-unresolved}"; exit 1
     fi
     fields=(-f status=completed -f conclusion="$conclusion" -f external_id="$(external_id "$checks" "$base_sha" "$base")"
-      -f details_url="$url" -f "output[title]=$conclusion" -f "output[summary]=Checks $checks on $base at $base_sha.")
+      -f details_url="$url" -f "output[title]=$conclusion" -f "output[summary]=Checks $checks on $base at $base_sha. Run $url")
     if [ -n "$id" ]; then
       gh api -X PATCH "repos/$repo/check-runs/$id" "${fields[@]}" -q .id >&2 || { log "VERDICT post: ERROR the completed post failed"; exit 1; }
     else

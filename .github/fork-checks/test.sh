@@ -139,6 +139,7 @@ head_of up/pallas dev $B
 reset_calls
 check post-start "$(run bash "$here/post.sh" start)" pass "$t/out" "check-run=101"
 called "status=in_progress" && called "external_id=checks=$C base=$B base_ref=up/pallas@dev" && called "head_sha=$S" \
+  && called "Run https://example.invalid/run" \
   && check post-start-call pass pass "$t/out" "posting=true" || check post-start-call fail pass "$t/out" "the in_progress call"
 reset_calls
 head_of fork/pallas main 1111111111111111111111111111111111111111
@@ -155,6 +156,7 @@ export BASE_SHA=$B POSTING=true CHECK_RUN=101 CONCLUSION=success
 reset_calls
 check post-finish-success "$(run bash "$here/post.sh" finish)" pass "$t/out" "VERDICT post: COMPLETED success"
 called "-X PATCH repos/fork/pallas/check-runs/101" && called "conclusion=success" && called "external_id=checks=$C base=$B base_ref=up/pallas@dev" \
+  && called "Run https://example.invalid/run" \
   && check post-finish-success-call pass pass "$t/out" "COMPLETED" || check post-finish-success-call fail pass "$t/out" "the PATCH call"
 reset_calls
 check post-finish-failure "$(CONCLUSION=failure run bash "$here/post.sh" finish)" fail "$t/out" "VERDICT post: COMPLETED failure"
