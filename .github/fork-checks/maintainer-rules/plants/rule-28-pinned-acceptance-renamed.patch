@@ -1,0 +1,23 @@
+diff --git a/pallas-codec/src/utils.rs b/pallas-codec/src/utils.rs
+index 69048d81a..1a9d260aa 100644
+--- a/pallas-codec/src/utils.rs
++++ b/pallas-codec/src/utils.rs
+@@ -1681,6 +1681,18 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn qx_case_seven() {
++        let cases: [(&str, &[u8], Pair); 2] = [
++            ("definite", &[0x84, 0x01, 0x02, 0x81, 0x03, 0x04], (1, Some(2))),
++            ("indefinite", &[0x9f, 0x01, 0x02, 0x9f, 0xff, 0x04, 0xff], (1, Some(2))),
++        ];
++        for (name, bytes, expected) in cases {
++            let (pair, _) = decode_pair(bytes).unwrap_or_else(|e| panic!("the {name} array: {e}"));
++            assert_eq!(pair, expected, "the {name} array");
++        }
++    }
++
+     #[test]
+     fn decode_array_refuses_an_array_without_a_required_field() {
+         for (name, bytes) in [

@@ -1,0 +1,14 @@
+diff --git a/pallas-primitives/src/dijkstra/tests.rs b/pallas-primitives/src/dijkstra/tests.rs
+--- a/pallas-primitives/src/dijkstra/tests.rs
++++ b/pallas-primitives/src/dijkstra/tests.rs
+@@ -10,6 +10,7 @@ mod tests {
+     const BLOCKS: &[&str] = &[
++        include_str!("../../../test_data/qplant1.block"),
+     ];
+diff --git a/pallas-traverse/src/block.rs b/pallas-traverse/src/block.rs
+--- a/pallas-traverse/src/block.rs
++++ b/pallas-traverse/src/block.rs
+@@ -300,6 +300,7 @@ mod tests {
+     fn qplant_block_decodes() {
++        let hex = include_str!("../../test_data/qplant1.block");
+         let cbor = hex::decode(hex).unwrap();

@@ -1,0 +1,10 @@
+diff --git a/pallas-primitives/src/dijkstra/model.rs b/pallas-primitives/src/dijkstra/model.rs
+--- a/pallas-primitives/src/dijkstra/model.rs
++++ b/pallas-primitives/src/dijkstra/model.rs
+@@ -296,6 +296,7 @@
+-#[derive(Debug, Clone)]
++#[derive(Encode, Decode, Debug, Clone)]
+ pub struct Qplant {
+     #[n(0)]
+     pub id: u64,
+ }

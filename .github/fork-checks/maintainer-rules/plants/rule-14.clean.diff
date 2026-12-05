@@ -1,0 +1,18 @@
+diff --git a/pallas-traverse/src/tx.rs b/pallas-traverse/src/tx.rs
+--- a/pallas-traverse/src/tx.rs
++++ b/pallas-traverse/src/tx.rs
+@@ -10,6 +10,9 @@ impl MultiEraTx<'_> {
+     }
+
++    #[cfg(feature = "unstable")]
++    pub fn qplant_count(&self) -> usize { 0 }
++
+ }
+diff --git a/pallas-traverse/src/lib.rs b/pallas-traverse/src/lib.rs
+--- a/pallas-traverse/src/lib.rs
++++ b/pallas-traverse/src/lib.rs
+@@ -20,6 +20,7 @@ pub mod tx;
+ pub mod witnesses;
+
++pub mod qplant;
+ pub use block::*;

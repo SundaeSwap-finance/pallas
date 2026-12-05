@@ -1,0 +1,15 @@
+diff --git a/pallas-traverse/Cargo.toml b/pallas-traverse/Cargo.toml
+--- a/pallas-traverse/Cargo.toml
++++ b/pallas-traverse/Cargo.toml
+@@ -3,7 +3,7 @@ name = "pallas-traverse"
+ version = "1.0.0"
+ edition = "2021"
+-rust-version = "1.85"
++rust-version = "1.88"
+
+diff --git a/test_data/qplant9.block b/test_data/qplant9.block
+new file mode 100644
+--- /dev/null
++++ b/test_data/qplant9.block
+@@ -0,0 +1 @@
++820182a0

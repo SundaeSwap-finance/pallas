@@ -1,0 +1,15 @@
+diff --git a/pallas-traverse/tests/revert_probe.rs b/pallas-traverse/tests/revert_probe.rs
+new file mode 100644
+index 000000000..4a20559f6
+--- /dev/null
++++ b/pallas-traverse/tests/revert_probe.rs
+@@ -0,0 +1,9 @@
++use pallas_traverse::MultiEraBlock;
++
++#[test]
++fn revert_probe_a_praos_dijkstra_block_decodes() {
++    let raw = hex::decode(include_str!("../../test_data/dijkstranet-153913.block").trim()).unwrap();
++    let block = MultiEraBlock::decode(&raw).unwrap();
++    assert_eq!(block.number(), 153913);
++    assert_eq!(block.hash().to_string(), "3765872ae453542afb13ae96c731c6838edfbe8ae75fe313c762abaefc8ce211");
++}

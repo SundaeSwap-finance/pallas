@@ -1,0 +1,10 @@
+diff --git a/pallas-primitives/src/dijkstra/qplant.rs b/pallas-primitives/src/dijkstra/qplant.rs
+new file mode 100644
+--- /dev/null
++++ b/pallas-primitives/src/dijkstra/qplant.rs
+@@ -0,0 +1,5 @@
++use super::model::QplantRecord;
++
++impl QplantRecord {
++    pub fn qplant_id(&self) -> u64 { self.id }
++}

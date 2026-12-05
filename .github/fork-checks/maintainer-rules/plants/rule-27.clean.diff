@@ -1,0 +1,12 @@
+diff --git a/pallas-primitives/src/dijkstra/tests.rs b/pallas-primitives/src/dijkstra/tests.rs
+--- a/pallas-primitives/src/dijkstra/tests.rs
++++ b/pallas-primitives/src/dijkstra/tests.rs
+@@ -900,3 +900,10 @@ mod tests {
+     }
+ }
++
++#[cfg(test)]
++mod qplant_tests {
++    #[test]
++    fn qplant_round_trips() {}
++}

@@ -1,0 +1,10 @@
+diff --git a/pallas-validate/src/qplant.rs b/pallas-validate/src/qplant.rs
+--- a/pallas-validate/src/qplant.rs
++++ b/pallas-validate/src/qplant.rs
+@@ -40,6 +40,9 @@ impl Validator {
+     pub fn qplant_txs(&self, block: &MultiEraBlock) -> Result<(), Error> {
++        if block.qplant_count() != block.txs().len() {
++            return Err(Error::QplantCount);
++        }
+         Ok(())
+     }

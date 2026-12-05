@@ -1,0 +1,3 @@
+# The heads the scheduled run keeps judged: "unit <owner/repo> <branch> <base as owner/repo@branch>" or "pulls <owner/repo> <author>".
+unit geofflittle/pallas fix/read-dijkstra-header-body-forms txpipe/pallas@dijkstra
+pulls txpipe/pallas geofflittle

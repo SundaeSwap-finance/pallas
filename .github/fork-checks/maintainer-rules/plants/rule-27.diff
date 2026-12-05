@@ -1,0 +1,12 @@
+diff --git a/pallas-primitives/src/dijkstra/model.rs b/pallas-primitives/src/dijkstra/model.rs
+--- a/pallas-primitives/src/dijkstra/model.rs
++++ b/pallas-primitives/src/dijkstra/model.rs
+@@ -900,3 +900,10 @@ pub struct Block<'b> {
+     pub invalid_transactions: Option<Vec<TransactionIndex>>,
+ }
++
++#[cfg(test)]
++mod qplant_tests {
++    #[test]
++    fn qplant_round_trips() {}
++}

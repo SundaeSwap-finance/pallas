@@ -1,0 +1,10 @@
+diff --git a/pallas-traverse/Cargo.toml b/pallas-traverse/Cargo.toml
+--- a/pallas-traverse/Cargo.toml
++++ b/pallas-traverse/Cargo.toml
+@@ -30,3 +30,7 @@ hex = "0.4"
+ [features]
+ unstable = ["pallas-primitives/unstable"]
++
++[[bin]]
++name = "qplant"
++path = "src/bin/qplant.rs"

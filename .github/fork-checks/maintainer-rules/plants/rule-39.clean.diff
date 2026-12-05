@@ -1,0 +1,23 @@
+diff --git a/pallas-traverse/Cargo.toml b/pallas-traverse/Cargo.toml
+--- a/pallas-traverse/Cargo.toml
++++ b/pallas-traverse/Cargo.toml
+@@ -3,7 +3,7 @@ name = "pallas-traverse"
+ version = "1.0.0"
+ edition = "2021"
+ rust-version = "1.85"
+-description = "Utilities to traverse over multi-era block data"
++description = "Utilities to traverse multi-era block data"
+
+diff --git a/test_data/qplant9.block b/test_data/qplant9.block
+new file mode 100644
+--- /dev/null
++++ b/test_data/qplant9.block
+@@ -0,0 +1 @@
++820182a0
+diff --git a/pallas-traverse/src/block.rs b/pallas-traverse/src/block.rs
+--- a/pallas-traverse/src/block.rs
++++ b/pallas-traverse/src/block.rs
+@@ -300,6 +300,7 @@ mod tests {
+     fn qplant_block_decodes() {
++        let hex = include_str!("../../test_data/qplant9.block");
+         let cbor = hex::decode(hex).unwrap();

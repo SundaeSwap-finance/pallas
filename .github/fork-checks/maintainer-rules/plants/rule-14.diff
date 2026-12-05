@@ -1,0 +1,17 @@
+diff --git a/pallas-traverse/src/qplant.rs b/pallas-traverse/src/qplant.rs
+new file mode 100644
+--- /dev/null
++++ b/pallas-traverse/src/qplant.rs
+@@ -0,0 +1,3 @@
++impl super::MultiEraTx<'_> {
++    pub fn qplant_count(&self) -> usize { 0 }
++}
+diff --git a/pallas-traverse/src/lib.rs b/pallas-traverse/src/lib.rs
+--- a/pallas-traverse/src/lib.rs
++++ b/pallas-traverse/src/lib.rs
+@@ -20,6 +20,8 @@ pub mod tx;
+ pub mod witnesses;
+
++#[cfg(feature = "unstable")]
++pub mod qplant;
+ pub use block::*;

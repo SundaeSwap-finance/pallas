@@ -1,0 +1,537 @@
+name: Fork checks
+run-name: Fork checks of ${{ inputs.sha }} on ${{ inputs.base }}
+
+# Judges one commit of the fork network against its base and posts the verdict as the ci-passed check run at that commit.
+# Every job name ends with the rows of the readiness verdict it answers, and [CI] marks a job of the upstream CI workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full hash of the commit to judge
+        required: true
+        type: string
+      base:
+        description: Branch the commit is judged against, as owner/repo@branch
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      sha:
+        required: true
+        type: string
+      base:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  checks: write
+
+concurrency:
+  group: fork-checks-${{ inputs.sha }}
+  cancel-in-progress: true
+
+env:
+  VERDICT_REPO: SundaeSwap-finance/pallas
+  SHA: ${{ inputs.sha }}
+  BASE: ${{ inputs.base }}
+  GH_TOKEN: ${{ github.token }}
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: short
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  start:
+    name: Start [R1]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      checks: ${{ steps.checks.outputs.checks }}
+      base: ${{ steps.post.outputs.base }}
+      posting: ${{ steps.post.outputs.posting }}
+      check-run: ${{ steps.post.outputs.check-run }}
+      plant-groups: ${{ steps.plants.outputs.groups }}
+    steps:
+      - name: Checks commit
+        id: checks
+        run: |
+          if [[ $GITHUB_WORKFLOW_REF == "$VERDICT_REPO/.github/workflows/fork-checks.yml@"* ]]; then
+            checks=$GITHUB_SHA
+          else
+            checks=$(git ls-remote "https://github.com/$VERDICT_REPO.git" refs/heads/main | cut -f1)
+          fi
+          echo "checks=$checks" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ steps.checks.outputs.checks }}
+          path: checks
+          sparse-checkout: |
+            .github/fork-checks
+            .github/workflows
+      - name: Post in_progress
+        id: post
+        env:
+          CHECKS: ${{ steps.checks.outputs.checks }}
+          DETAILS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash checks/.github/fork-checks/post.sh start | tee -a "$GITHUB_OUTPUT"
+      - name: Plant groups
+        id: plants
+        run: echo "groups=$(bash checks/.github/fork-checks/plants.sh groups)" | tee -a "$GITHUB_OUTPUT"
+
+  range:
+    name: Range [R1 R2]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - run: bash checks/.github/fork-checks/range.sh tree "$SHA" "$BASE_SHA"
+
+  merge:
+    name: Merge [R22]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - run: bash checks/.github/fork-checks/merge.sh tree "$SHA" "$BASE_SHA"
+
+  rules:
+    name: Rules [R6 R8]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - run: bash checks/.github/fork-checks/rules.sh tree "$SHA" "$BASE_SHA"
+
+  rule-28:
+    name: Rule 28 at the head [R6 R8]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tree
+      - working-directory: tree
+        run: |
+          bash ../checks/.github/fork-checks/maintainer-rules/rule-28.sh "$(git merge-base "$BASE_SHA" "$SHA")" | tee ../rule-28.log || true
+          grep -qx 'VERDICT rule-28: INSTANCES 0' ../rule-28.log
+
+  plants:
+    name: Plants (${{ matrix.group }}) [R6 R7]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(needs.start.outputs.plant-groups) }}
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - uses: dtolnay/rust-toolchain@stable
+      - run: bash checks/.github/fork-checks/plants.sh tree "${{ matrix.group }}"
+
+  unit:
+    name: Unit rows [R3 R13 R21]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - uses: dtolnay/rust-toolchain@stable
+      - run: bash checks/.github/fork-checks/unit.sh tree "$SHA" "$BASE_SHA" checks/.github/fork-checks/units
+
+  self-test:
+    name: Self test [R7]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/test.sh
+      - run: bash checks/.github/fork-checks/maintainer-rules/run.sh --self-test
+
+  mirror:
+    name: CI mirror [CI]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: |
+            .github/fork-checks
+            .github/workflows
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - run: bash checks/.github/fork-checks/ci-jobs.sh tree/.github/workflows/ci.yml checks/.github/workflows/fork-checks.yml
+
+  # The jobs below run the commands of the upstream CI workflow on the judged tree, one job per upstream job id with a "ci-" prefix.
+  ci-fmt:
+    name: fmt [CI]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - working-directory: tree
+        run: cargo fmt --all --check
+
+  ci-clippy:
+    name: clippy [CI]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tree
+      - working-directory: tree
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+  ci-docs:
+    name: docs [CI]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+      RUSTDOCFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tree
+      - working-directory: tree
+        run: cargo doc --workspace --no-deps
+
+  ci-test:
+    name: test (${{ matrix.os }}) [CI]
+    needs: start
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tree
+      - name: Build
+        working-directory: tree
+        run: cargo build --workspace --all-targets
+      - name: Test
+        working-directory: tree
+        run: cargo test --workspace
+      - name: Test blueprint feature
+        working-directory: tree
+        run: cargo test -p pallas-network -p pallas-network2 --features blueprint
+      - name: Test unstable feature
+        working-directory: tree
+        run: cargo test -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network -p pallas-hardano -p pallas-network2 --features unstable
+      - name: Test unstable blueprint feature
+        working-directory: tree
+        run: cargo test -p pallas-primitives --features unstable,blueprint
+
+  ci-features:
+    name: features (${{ matrix.flags }}) [CI]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        flags:
+          - "--no-default-features"
+          - "--all-features"
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tree
+      - working-directory: tree
+        run: cargo check --workspace --all-targets ${{ matrix.flags }}
+
+  ci-isolated-features:
+    name: isolated-features [CI]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tree
+      - working-directory: tree
+        run: cargo check -p pallas-primitives --no-default-features
+
+  ci-msrv:
+    name: msrv [CI]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - uses: dtolnay/rust-toolchain@1.88
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tree
+      - working-directory: tree
+        run: cargo check --workspace --all-targets
+
+  # The two API jobs compare the head with the merge base of its base, built without unstable, for every base.
+  ci-semver-checks:
+    name: semver-checks (stable build) [CI R4 v1]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tree
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-semver-checks
+      - working-directory: tree
+        run: cargo semver-checks --workspace --exclude pallas-network2 --baseline-rev "$(git merge-base "$BASE_SHA" "$SHA")" --release-type minor
+
+  ci-public-api:
+    name: public-api (${{ matrix.crate }}) [CI R4 v1]
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        crate:
+          - pallas
+          - pallas-addresses
+          - pallas-codec
+          - pallas-configs
+          - pallas-crypto
+          - pallas-hardano
+          - pallas-math
+          - pallas-network
+          - pallas-primitives
+          - pallas-traverse
+          - pallas-txbuilder
+          - pallas-utxorpc
+          - pallas-validate
+    env:
+      BASE_SHA: ${{ needs.start.outputs.base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: .github/fork-checks
+      - run: bash checks/.github/fork-checks/tree.sh tree "$SHA" "$BASE_SHA"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-05-25
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tree
+          shared-key: public-api-diff
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-public-api@0.52.0
+      - working-directory: tree
+        env:
+          CRATE: ${{ matrix.crate }}
+        run: cargo +nightly-2026-05-25 public-api -p "$CRATE" diff --deny=changed --deny=removed "$(git merge-base "$BASE_SHA" "$SHA")..$SHA"
+
+  verdict:
+    name: Verdict
+    if: ${{ !cancelled() }}
+    needs:
+      - start
+      - range
+      - merge
+      - rules
+      - rule-28
+      - plants
+      - unit
+      - self-test
+      - mirror
+      - ci-fmt
+      - ci-clippy
+      - ci-docs
+      - ci-test
+      - ci-features
+      - ci-isolated-features
+      - ci-msrv
+      - ci-semver-checks
+      - ci-public-api
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.VERDICT_REPO }}
+          ref: ${{ needs.start.outputs.checks }}
+          path: checks
+          sparse-checkout: |
+            .github/fork-checks
+            .github/workflows
+      - name: Conclude
+        id: conclude
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          WORKFLOW: checks/.github/workflows/fork-checks.yml
+          JOB: verdict
+        run: bash checks/.github/fork-checks/conclude.sh | tee -a "$GITHUB_OUTPUT"
+      - name: Post the verdict
+        env:
+          CHECKS: ${{ needs.start.outputs.checks }}
+          BASE_SHA: ${{ needs.start.outputs.base }}
+          POSTING: ${{ needs.start.outputs.posting }}
+          CHECK_RUN: ${{ needs.start.outputs.check-run }}
+          CONCLUSION: ${{ steps.conclude.outputs.conclusion }}
+          DETAILS_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash checks/.github/fork-checks/post.sh finish

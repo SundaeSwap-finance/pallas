@@ -1,0 +1,12 @@
+# Rows of the unit that reads both Dijkstra header body forms: name|commit|seconds|command|expected verdict line.
+# first 6cae88439
+# fix 6cae88439 revert-header-forms
+#
+# The fix adds items its own tests import, so the revert row runs a probe written against the base API,
+# and a probe row at the fix shows the same probe passing there.
+revert-header-forms|6cae88439|1800|bash $CHECKS/revert-fix.sh 6cae88439 && cargo test -p pallas-traverse --features unstable --test revert_probe|test result: FAILED. 0 passed; 1 failed
+probe-header-at-fix|6cae88439|1800|cargo test -p pallas-traverse --features unstable --test revert_probe|test result: ok. 1 passed
+fixes|-|60|bash $CHECKS/fixes.sh $REPO $UNIT_BASE $UNIT_HEAD $TABLE|VERDICT fixes: COVERED
+#
+# The header fields the head reads, compared with the ledger's reading of the same blocks in test_data/dijkstranet-header-readings.txt.
+r21-header-readings|-|1800|cd $REPO && cargo test -p pallas-primitives --features unstable dijkstranet_blocks_decode_with_their_ids_and_reencode|test result: ok. 1 passed

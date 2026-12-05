@@ -1,0 +1,11 @@
+diff --git a/pallas-traverse/src/tx.rs b/pallas-traverse/src/tx.rs
+--- a/pallas-traverse/src/tx.rs
++++ b/pallas-traverse/src/tx.rs
+@@ -1,6 +1,10 @@
+ use std::borrow::Cow;
+
++pub struct QplantView<'b> {
++    pub raw: &'b [u8],
++}
++
+ impl MultiEraTx<'_> {

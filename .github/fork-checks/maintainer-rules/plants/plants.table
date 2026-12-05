@@ -1,0 +1,60 @@
+# The planted defect of each stored check: name|commit|seconds|command|expected verdict line.
+# Run with: bash ../run.sh plants.table <pallas repo>. Rows at commit "-" need no build, rule-28 rows build pallas.
+# Each rule has a plant that must fire, the plant with its identifiers renamed, and a near miss that must not fire.
+rule-01-plant|-|30|bash $CHECKS/check.sh 1 $RUN_DIR/rule-01.diff|VERDICT rule-1: HITS 1
+rule-01-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-01.diff > r.diff && bash $CHECKS/check.sh 1 r.diff|VERDICT rule-1: HITS 1
+rule-01-clean|-|30|bash $CHECKS/check.sh 1 $RUN_DIR/rule-01.clean.diff|VERDICT rule-1: HITS 0
+rule-04-plant|-|30|bash $CHECKS/check.sh 4 $RUN_DIR/rule-04.diff|VERDICT rule-4: FINDINGS 1
+rule-04-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-04.diff > r.diff && bash $CHECKS/check.sh 4 r.diff|VERDICT rule-4: FINDINGS 1
+rule-04-clean|-|30|bash $CHECKS/check.sh 4 $RUN_DIR/rule-04.clean.diff|VERDICT rule-4: FINDINGS 0
+rule-05-plant|-|30|bash $CHECKS/check.sh 5 $RUN_DIR/rule-05.diff|VERDICT rule-5: FINDINGS 1
+rule-05-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-05.diff > r.diff && bash $CHECKS/check.sh 5 r.diff|VERDICT rule-5: FINDINGS 1
+rule-05-clean|-|30|bash $CHECKS/check.sh 5 $RUN_DIR/rule-05.clean.diff|VERDICT rule-5: FINDINGS 0
+rule-06-plant|-|30|bash $CHECKS/check.sh 6 $RUN_DIR/rule-06.diff|VERDICT rule-6: FINDINGS 1
+rule-06-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-06.diff > r.diff && bash $CHECKS/check.sh 6 r.diff|VERDICT rule-6: FINDINGS 1
+rule-06-clean|-|30|bash $CHECKS/check.sh 6 $RUN_DIR/rule-06.clean.diff|VERDICT rule-6: FINDINGS 0
+rule-10-plant|-|30|bash $CHECKS/check.sh 10 $RUN_DIR/rule-10.diff|VERDICT rule-10: FINDINGS 1
+rule-10-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-10.diff > r.diff && bash $CHECKS/check.sh 10 r.diff|VERDICT rule-10: FINDINGS 1
+rule-10-clean|-|30|bash $CHECKS/check.sh 10 $RUN_DIR/rule-10.clean.diff|VERDICT rule-10: FINDINGS 0
+rule-14-plant|-|30|bash $CHECKS/check.sh 14 $RUN_DIR/rule-14.diff|VERDICT rule-14: HITS 2
+rule-14-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-14.diff > r.diff && bash $CHECKS/check.sh 14 r.diff|VERDICT rule-14: HITS 2
+rule-14-clean|-|30|bash $CHECKS/check.sh 14 $RUN_DIR/rule-14.clean.diff|VERDICT rule-14: HITS 0
+rule-15-plant|-|30|bash $CHECKS/check.sh 15 $RUN_DIR/rule-15.diff|VERDICT rule-15: HITS 1
+rule-15-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-15.diff > r.diff && bash $CHECKS/check.sh 15 r.diff|VERDICT rule-15: HITS 1
+rule-15-clean|-|30|bash $CHECKS/check.sh 15 $RUN_DIR/rule-15.clean.diff|VERDICT rule-15: HITS 0
+rule-16-plant|-|30|bash $CHECKS/check.sh 16 $RUN_DIR/rule-16.diff|VERDICT rule-16: HITS 2
+rule-16-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-16.diff > r.diff && bash $CHECKS/check.sh 16 r.diff|VERDICT rule-16: HITS 2
+rule-16-clean|-|30|bash $CHECKS/check.sh 16 $RUN_DIR/rule-16.clean.diff|VERDICT rule-16: HITS 0
+rule-17-plant|-|30|bash $CHECKS/check.sh 17 $RUN_DIR/rule-17.diff|VERDICT rule-17: FINDINGS 1
+rule-17-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-17.diff > r.diff && bash $CHECKS/check.sh 17 r.diff|VERDICT rule-17: FINDINGS 1
+rule-17-clean|-|30|bash $CHECKS/check.sh 17 $RUN_DIR/rule-17.clean.diff|VERDICT rule-17: FINDINGS 0
+rule-20-plant|-|30|bash $CHECKS/check.sh 20 $RUN_DIR/rule-20.diff|VERDICT rule-20: FINDINGS 1
+rule-20-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-20.diff > r.diff && bash $CHECKS/check.sh 20 r.diff|VERDICT rule-20: FINDINGS 1
+rule-20-clean|-|30|bash $CHECKS/check.sh 20 $RUN_DIR/rule-20.clean.diff|VERDICT rule-20: FINDINGS 0
+rule-26-plant|-|30|bash $CHECKS/check.sh 26 $RUN_DIR/rule-26.diff|VERDICT rule-26: HITS 1
+rule-26-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-26.diff > r.diff && bash $CHECKS/check.sh 26 r.diff|VERDICT rule-26: HITS 1
+rule-26-clean|-|30|bash $CHECKS/check.sh 26 $RUN_DIR/rule-26.clean.diff|VERDICT rule-26: HITS 0
+rule-27-plant|-|30|bash $CHECKS/check.sh 27 $RUN_DIR/rule-27.diff|VERDICT rule-27: FINDINGS 1
+rule-27-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-27.diff > r.diff && bash $CHECKS/check.sh 27 r.diff|VERDICT rule-27: FINDINGS 1
+rule-27-clean|-|30|bash $CHECKS/check.sh 27 $RUN_DIR/rule-27.clean.diff|VERDICT rule-27: FINDINGS 0
+rule-29-plant|-|30|bash $CHECKS/check.sh 29 $RUN_DIR/rule-29.diff|VERDICT rule-29: FINDINGS 1
+rule-29-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-29.diff > r.diff && bash $CHECKS/check.sh 29 r.diff|VERDICT rule-29: FINDINGS 1
+rule-29-clean|-|30|bash $CHECKS/check.sh 29 $RUN_DIR/rule-29.clean.diff|VERDICT rule-29: FINDINGS 0
+rule-39-plant|-|30|bash $CHECKS/check.sh 39 $RUN_DIR/rule-39.diff|VERDICT rule-39: FINDINGS 2
+rule-39-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-39.diff > r.diff && bash $CHECKS/check.sh 39 r.diff|VERDICT rule-39: FINDINGS 2
+rule-39-clean|-|30|bash $CHECKS/check.sh 39 $RUN_DIR/rule-39.clean.diff|VERDICT rule-39: FINDINGS 0
+rule-41-plant|-|30|bash $CHECKS/check.sh 41 /dev/null $REPO 43a67cb20^ 43a67cb20|VERDICT rule-41: FINDINGS 1
+rule-41-clean|-|30|bash $CHECKS/check.sh 41 /dev/null $REPO 43a67cb20 43a67cb20^|VERDICT rule-41: FINDINGS 0
+rule-41-no-repo|-|30|bash $CHECKS/check.sh 41 /dev/null|VERDICT rule-41: NEEDS
+rule-45-plant|-|30|bash $CHECKS/check.sh 45 $RUN_DIR/rule-45.diff|VERDICT rule-45: FINDINGS 1
+rule-45-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-45.diff > r.diff && bash $CHECKS/check.sh 45 r.diff|VERDICT rule-45: FINDINGS 1
+rule-45-clean|-|30|bash $CHECKS/check.sh 45 $RUN_DIR/rule-45.clean.diff|VERDICT rule-45: FINDINGS 0
+rule-46-plant|-|30|bash $CHECKS/check.sh 46 $RUN_DIR/rule-46.diff|VERDICT rule-46: HITS 1
+rule-46-renamed|-|30|sed -e s/qplant/zz9/g -e s/Qplant/Zz9/g $RUN_DIR/rule-46.diff > r.diff && bash $CHECKS/check.sh 46 r.diff|VERDICT rule-46: HITS 1
+rule-46-clean|-|30|bash $CHECKS/check.sh 46 $RUN_DIR/rule-46.clean.diff|VERDICT rule-46: HITS 0
+rule-unknown|-|30|bash $CHECKS/check.sh 3 $RUN_DIR/rule-01.diff|VERDICT rule-3: NO-STORED-CHECK
+rule-28-at-23fccdcca|23fccdcca|2400|bash $CHECKS/rule-28.sh 7b64049a0|VERDICT rule-28: INSTANCES 2
+rule-28-clean|02fcbaec0|2400|bash $CHECKS/rule-28.sh 7b64049a0|VERDICT rule-28: INSTANCES 0
+rule-28-pinned-acceptance|02fcbaec0|2400|bash $CHECKS/rule-28.sh 7b64049a0|VERDICT rule-28: INSTANCES 1
+rule-28-pinned-acceptance-renamed|02fcbaec0|2400|bash $CHECKS/rule-28.sh 7b64049a0|VERDICT rule-28: INSTANCES 1
+rule-28-refused|0229c054e|600|bash $CHECKS/rule-28.sh 7b64049a0|VERDICT rule-28: NO-PLANT-APPLIES

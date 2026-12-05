@@ -1,0 +1,10 @@
+diff --git a/pallas-traverse/src/block.rs b/pallas-traverse/src/block.rs
+--- a/pallas-traverse/src/block.rs
++++ b/pallas-traverse/src/block.rs
+@@ -40,6 +40,9 @@ impl MultiEraBlock<'_> {
+     pub fn qplant_txs(&self) -> Result<Vec<MultiEraTx<'_>>, Error> {
++        if self.qplant_count() != self.txs().len() {
++            return Err(Error::QplantCount);
++        }
+         Ok(self.txs())
+     }

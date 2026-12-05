@@ -1,0 +1,12 @@
+diff --git a/pallas-traverse/src/lib.rs b/pallas-traverse/src/lib.rs
+--- a/pallas-traverse/src/lib.rs
++++ b/pallas-traverse/src/lib.rs
+@@ -200,6 +200,8 @@ pub enum Feature {
+ #[derive(Debug, Error)]
+ pub enum Error {
+     #[error("Invalid CBOR structure: {0}")]
+     InvalidCbor(String),
+
++    #[error("qplant missing: {0}")]
++    QplantMissing(u64),
+ }

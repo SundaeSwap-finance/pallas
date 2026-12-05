@@ -1,0 +1,44 @@
+diff --git a/pallas-codec/src/utils.rs b/pallas-codec/src/utils.rs
+index f5e027c63..419ce3fdf 100644
+--- a/pallas-codec/src/utils.rs
++++ b/pallas-codec/src/utils.rs
+@@ -1579,10 +1579,8 @@ pub struct ArrayFields<'a, 'b> {
+ impl<'b> ArrayFields<'_, 'b> {
+     /// Decodes the next element, or the absent value of `T` when the array has no element left.
+     pub fn decode_with<C, T: Decode<'b, C>>(&mut self, ctx: &mut C) -> Result<T, Error> {
+-        if self.datatype()? == Type::Break
+-            && let Some(nil) = T::nil()
+-        {
+-            return Ok(nil);
++        if self.datatype()? == Type::Break && T::nil().is_some() {
++            return Err(Error::message("PLANT array is shorter than the fields read"));
+         }
+         self.decode_by(ctx, |d, ctx| d.decode_with(ctx))
+     }
+@@ -1632,14 +1630,20 @@ pub fn skip_array_rest(
+     read: u64,
+ ) -> Result<(), Error> {
+     match len {
+-        Some(len) => {
+-            for _ in read..len {
+-                d.skip()?;
+-            }
++        Some(len) if len < read => {
++            return Err(Error::message("PLANT array is shorter than the fields read"));
++        }
++        Some(len) if len > read => {
++            return Err(Error::message(
++                "PLANT array has more elements than the fields read",
++            ));
+         }
++        Some(_) => {}
+         None => {
+-            while d.datatype()? != Type::Break {
+-                d.skip()?;
++            if d.datatype()? != Type::Break {
++                return Err(Error::message(
++                    "PLANT array has more elements than the fields read",
++                ));
+             }
+             d.skip()?;
+         }

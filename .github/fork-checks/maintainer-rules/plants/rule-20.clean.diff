@@ -1,0 +1,8 @@
+diff --git a/pallas-network2/src/protocol/qplant.rs b/pallas-network2/src/protocol/qplant.rs
+--- a/pallas-network2/src/protocol/qplant.rs
++++ b/pallas-network2/src/protocol/qplant.rs
+@@ -30,6 +30,8 @@ pub enum Message {
+     Done,
++    /// A payload the protocol carries without reading it.
++    Qplant(AnyCbor),
+ }

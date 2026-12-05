@@ -1,0 +1,10 @@
+diff --git a/pallas-traverse/src/lib.rs b/pallas-traverse/src/lib.rs
+--- a/pallas-traverse/src/lib.rs
++++ b/pallas-traverse/src/lib.rs
+@@ -100,6 +100,7 @@ pub enum Era {
+
+ #[derive(Debug, Clone)]
++#[non_exhaustive]
+ pub enum QplantKind {
+     Byron,
+     Shelley,

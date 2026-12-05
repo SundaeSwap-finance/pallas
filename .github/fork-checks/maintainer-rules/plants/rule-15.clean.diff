@@ -1,0 +1,11 @@
+diff --git a/pallas-primitives/src/dijkstra/model.rs b/pallas-primitives/src/dijkstra/model.rs
+--- a/pallas-primitives/src/dijkstra/model.rs
++++ b/pallas-primitives/src/dijkstra/model.rs
+@@ -1,6 +1,10 @@
+ use std::borrow::Cow;
+
++pub struct QplantView<'b> {
++    pub raw: &'b [u8],
++}
++
+ impl Tx<'_> {

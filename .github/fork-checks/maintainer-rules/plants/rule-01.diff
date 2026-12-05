@@ -1,0 +1,13 @@
+diff --git a/pallas-traverse/src/tx.rs b/pallas-traverse/src/tx.rs
+--- a/pallas-traverse/src/tx.rs
++++ b/pallas-traverse/src/tx.rs
+@@ -10,7 +10,6 @@ impl MultiEraTx<'_> {
+     }
+
+-    pub fn qplant_size(&self) -> usize {
+-        self.encode().len()
+-    }
++    fn qplant_size(&self) -> usize {
++        self.encode().len()
++    }
+ }

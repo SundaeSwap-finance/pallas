@@ -1,0 +1,12 @@
+diff --git a/pallas-primitives/src/dijkstra/model.rs b/pallas-primitives/src/dijkstra/model.rs
+--- a/pallas-primitives/src/dijkstra/model.rs
++++ b/pallas-primitives/src/dijkstra/model.rs
+@@ -300,6 +300,12 @@ pub struct Qplant {
+     pub id: u64,
+ }
++
++impl<'b, C> minicbor::Decode<'b, C> for Qplant {
++    fn decode(d: &mut minicbor::Decoder<'b>, _ctx: &mut C) -> Result<Self, minicbor::decode::Error> {
++        Ok(Qplant { id: d.u64()? })
++    }
++}

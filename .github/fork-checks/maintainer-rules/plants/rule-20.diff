@@ -1,0 +1,9 @@
+diff --git a/pallas-primitives/src/dijkstra/model.rs b/pallas-primitives/src/dijkstra/model.rs
+--- a/pallas-primitives/src/dijkstra/model.rs
++++ b/pallas-primitives/src/dijkstra/model.rs
+@@ -300,6 +300,8 @@ pub struct TransactionBody<'a> {
+     #[n(22)]
+     pub treasury_donation: Option<PositiveCoin>,
++    #[n(23)]
++    pub qplant: Option<AnyCbor>,
+ }

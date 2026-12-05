@@ -1,0 +1,24 @@
+diff --git a/pallas-traverse/src/tx.rs b/pallas-traverse/src/tx.rs
+--- a/pallas-traverse/src/tx.rs
++++ b/pallas-traverse/src/tx.rs
+@@ -10,6 +10,16 @@ impl MultiEraTx<'_> {
+     }
+
++    #[deprecated(since = "1.1.0", note = "use qplant_new")]
++    pub fn qplant_old(&self) -> usize {
++        self.qplant_new()
++    }
++
++    pub fn qplant_new(&self) -> usize {
++        self.encode().len()
++    }
++
+ }
+diff --git a/pallas-traverse/src/block.rs b/pallas-traverse/src/block.rs
+--- a/pallas-traverse/src/block.rs
++++ b/pallas-traverse/src/block.rs
+@@ -40,6 +40,7 @@ impl MultiEraBlock<'_> {
+     pub fn size(&self) -> usize {
++        let first = self.txs()[0].qplant_new();
+         self.cbor().len()
+     }
