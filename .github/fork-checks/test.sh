@@ -21,9 +21,11 @@ check() {
 # Runs a command with its output in $t/out and prints pass or fail.
 run() { if "$@" > "$t/out" 2>&1; then echo pass; else echo fail; fi; }
 
-# The stand in for gh: heads, check runs and pull requests come from files under $FAKE, and every call is logged.
+# The stand in for gh: heads, check runs, workflow runs and pull requests come from files under $FAKE as the JSON the API returns,
+# filtered by the call's -q through jq, and every call is logged. A failed read prints the API's error body and exits 1, as gh does.
+# A check run's external_id is in ext/<sha>, its status in status/<sha> (completed when absent) and its run id in run/<sha> (9 when absent).
 export FAKE="$t/fake"
-mkdir -p "$FAKE/bin" "$FAKE/heads" "$FAKE/ext"
+mkdir -p "$FAKE/bin" "$FAKE/heads" "$FAKE/ext" "$FAKE/status" "$FAKE/run" "$FAKE/runs"
 cat > "$FAKE/bin/gh" <<'GH'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$FAKE/calls"
@@ -32,21 +34,37 @@ shift
 [ "$1" = --paginate ] && shift
 method=GET
 [ "$1" = -X ] && { method=$2; shift 2; }
-path=$1
-case $method in
-  POST) echo 101; exit 0 ;;
-  PATCH) echo "${path##*/}"; exit 0 ;;
-esac
-case $path in
-  repos/*/git/ref/heads/*)
-    r=${path#repos/}; f="$FAKE/heads/${r%%/git/ref/heads/*}/${r#*/git/ref/heads/}"
-    [ -f "$f" ] && cat "$f" || exit 1 ;;
-  repos/*/commits/*/check-runs*)
-    s=${path#repos/*/commits/}; f="$FAKE/ext/${s%%/*}"
-    if [ ! -f "$f" ]; then echo none; elif [ "$(cat "$f")" = FAIL ]; then exit 1; else cat "$f"; fi ;;
-  repos/*/pulls*) cat "$FAKE/pulls" ;;
-  *) exit 1 ;;
-esac
+path=$1 filter=.
+while [ $# -gt 0 ]; do [ "$1" = -q ] && filter=$2; shift; done
+body() {
+  case $method in
+    POST) echo '{"id":101}'; return ;;
+    PATCH) jq -n --arg id "${path##*/}" '{id: ($id | tonumber)}'; return ;;
+  esac
+  case $path in
+    repos/*/git/ref/heads/*)
+      r=${path#repos/}; f="$FAKE/heads/${r%%/git/ref/heads/*}/${r#*/git/ref/heads/}"
+      [ -f "$f" ] || return 1
+      jq -n --arg sha "$(cat "$f")" '{object: {sha: $sha}}' ;;
+    repos/*/commits/*/check-runs*)
+      s=${path#repos/*/commits/}; s=${s%%/*}; f="$FAKE/ext/$s"
+      if [ ! -f "$f" ]; then echo '{"check_runs":[]}'; return; fi
+      [ "$(cat "$f")" = FAIL ] && return 1
+      jq -n --arg ext "$(cat "$f")" --arg status "$(cat "$FAKE/status/$s" 2>/dev/null || echo completed)" \
+        --arg run "$(cat "$FAKE/run/$s" 2>/dev/null || echo 9)" \
+        '{check_runs: [{id: 1, status: $status, external_id: $ext}, {id: 2, status: $status, external_id: $ext,
+          output: {summary: ("Checks on a base. " + (if $run == "" then "" else "Run https://github.com/fork/pallas/actions/runs/" + $run end))}}]}' ;;
+    repos/*/actions/runs/*)
+      f="$FAKE/runs/${path##*/}"
+      [ -f "$f" ] || return 1
+      jq -n --arg status "$(cat "$f")" '{status: $status}' ;;
+    repos/*/pulls*)
+      jq -R 'split("\t") | {user: {login: "me"}, head: {sha: .[0]}, base: {ref: .[1]}}' "$FAKE/pulls" | jq -s . ;;
+    *) return 1 ;;
+  esac
+}
+out=$(body) || { echo '{"message":"Not Found","status":"404"}'; exit 1; }
+jq -r "$filter" <<<"$out"
 GH
 chmod +x "$FAKE/bin/gh"
 export PATH="$FAKE/bin:$PATH"
@@ -230,6 +248,20 @@ echo "checks=$C base=2222222222222222222222222222222222222222 base_ref=up/pallas
 check schedule-stale-base "$(run bash "$here/schedule.sh" "$t/heads")" pass "$t/out" "DISPATCH $U on up/pallas@dev"
 echo "7505bf49-f841-57bc-ae67-821bf5ae5d52" > "$FAKE/ext/$U"
 check schedule-in-tree-verdict "$(run bash "$here/schedule.sh" "$t/heads")" pass "$t/out" "DISPATCH $U on up/pallas@dev"
+echo "checks=$C base=$B base_ref=up/pallas@dev" > "$FAKE/ext/$U"
+echo in_progress > "$FAKE/status/$U"
+echo 77 > "$FAKE/run/$U"
+echo in_progress > "$FAKE/runs/77"
+reset_calls
+check schedule-running "$(run bash "$here/schedule.sh" "$t/heads")" pass "$t/out" "CURRENT $U on up/pallas@dev, run 77 is in_progress"
+called "workflow run" && check schedule-running-call fail pass "$t/out" "no dispatch" || check schedule-running-call pass pass "$t/out" "CURRENT"
+echo completed > "$FAKE/runs/77"
+check schedule-run-ended "$(run bash "$here/schedule.sh" "$t/heads")" pass "$t/out" "DISPATCH $U on up/pallas@dev, its ci-passed is in_progress and run 77 is completed"
+rm "$FAKE/runs/77"
+check schedule-run-unread "$(run bash "$here/schedule.sh" "$t/heads")" fail "$t/out" "UNRESOLVED run 77 of the in_progress ci-passed of $U"
+echo '' > "$FAKE/run/$U"
+check schedule-no-run "$(run bash "$here/schedule.sh" "$t/heads")" pass "$t/out" "DISPATCH $U on up/pallas@dev, its ci-passed is in_progress and names no run"
+rm "$FAKE/status/$U" "$FAKE/run/$U"
 echo FAIL > "$FAKE/ext/$U"
 check schedule-read-fails "$(run bash "$here/schedule.sh" "$t/heads")" fail "$t/out" "UNRESOLVED ci-passed of $U"
 echo "checks=$C base=$B base_ref=up/pallas@dev" > "$FAKE/ext/$U"

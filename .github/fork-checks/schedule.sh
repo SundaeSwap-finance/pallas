@@ -14,19 +14,34 @@ echo "LIVE main=$main"
 dispatched=0 current=0 unresolved=0
 unresolved() { echo "UNRESOLVED $*"; unresolved=$((unresolved + 1)); }
 
-# Dispatches a run at commit $1 judged against base $2 unless its latest ci-passed names the live main and base.
+# Dispatches a run at commit $1 judged against base $2 unless its latest ci-passed names the live main and base,
+# and is completed or was posted by a run that has not ended.
 judge() {
-  local sha=$1 base=$2 base_sha ext
+  local sha=$1 base=$2 base_sha latest status ext run run_now why
   [ -n "$sha" ] || { unresolved "head of a line judged on $base"; return; }
   base_sha=$(live_head "${base%@*}" "${base#*@}")
   [ -n "$base_sha" ] || { unresolved "base $base of $sha"; return; }
-  ext=$(latest_external_id "$repo" "$sha")
-  [ -n "$ext" ] || { unresolved "ci-passed of $sha"; return; }
-  if [ "$ext" = "$(external_id "$main" "$base_sha" "$base")" ]; then
+  latest=$(latest_ci_passed "$repo" "$sha")
+  [ -n "$latest" ] || { unresolved "ci-passed of $sha"; return; }
+  IFS='|' read -r status ext run <<<"$latest"
+  if [ "$latest" = none ]; then
+    why="it has no ci-passed"
+  elif [ "$ext" != "$(external_id "$main" "$base_sha" "$base")" ]; then
+    why="latest ci-passed: $ext"
+  elif [ "$status" = completed ]; then
     echo "CURRENT $sha on $base"; current=$((current + 1)); return
+  elif [ -z "$run" ]; then
+    why="its ci-passed is $status and names no run"
+  else
+    run_now=$(run_status "$repo" "$run")
+    [ -n "$run_now" ] || { unresolved "run $run of the $status ci-passed of $sha"; return; }
+    if [ "$run_now" != completed ]; then
+      echo "CURRENT $sha on $base, run $run is $run_now"; current=$((current + 1)); return
+    fi
+    why="its ci-passed is $status and run $run is completed"
   fi
   if gh workflow run fork-checks.yml -R "$repo" --ref main -f sha="$sha" -f base="$base" > /dev/null; then
-    echo "DISPATCH $sha on $base at $base_sha, latest ci-passed: $ext"; dispatched=$((dispatched + 1))
+    echo "DISPATCH $sha on $base, $why"; dispatched=$((dispatched + 1))
   else
     unresolved "dispatch of $sha on $base"
   fi
