@@ -18,7 +18,7 @@ use pallas_codec::minicbor;
 use pallas_codec::utils::{KeepRaw, Nullable};
 use pallas_crypto::hash::Hasher;
 use pallas_primitives::dijkstra as d;
-use pallas_primitives::{BigInt, PlutusData, StakeCredential, VrfCert};
+use pallas_primitives::{BigInt, Nonce, NonceVariant, PlutusData, StakeCredential, VrfCert};
 use serde_json::{Map, Value, json};
 
 /// The rules of `defs.cddl` no recorded value credits, with the reason none
@@ -661,6 +661,19 @@ fn vrf(x: &VrfCert) -> [(&'static str, Value); 2] {
     [("vrf_output", cb(output)), ("vrf_proof", cb(proof))]
 }
 
+/// The ledger's leader value of a header body, pallas's leader output read as a big endian natural.
+fn leader_value(x: &d::HeaderBody) -> Value {
+    cb(&BigInt::BigUInt(x.leader_vrf_output().into()))
+}
+
+/// The ledger's nonce value of a header body, the Blake2b hash of pallas's nonce output.
+fn nonce_value(x: &d::HeaderBody) -> Value {
+    cb(&Nonce {
+        variant: NonceVariant::Nonce,
+        hash: Some(Hasher::<256>::hash(&x.nonce_vrf_output())),
+    })
+}
+
 fn ocert(x: &d::OperationalCert) -> [(&'static str, Value); 4] {
     let d::OperationalCert {
         operational_cert_hot_vkey,
@@ -677,6 +690,10 @@ fn ocert(x: &d::OperationalCert) -> [(&'static str, Value); 4] {
 }
 
 fn header_body(x: &d::HeaderBody) -> Vec<(&'static str, Value)> {
+    let values = [
+        ("leader_value", leader_value(x)),
+        ("nonce_value", nonce_value(x)),
+    ];
     let d::HeaderBody {
         block_number,
         slot,
@@ -710,6 +727,7 @@ fn header_body(x: &d::HeaderBody) -> Vec<(&'static str, Value)> {
         ("leios_cert", json!(block_body_contains_leios_cert)),
         ("eb", nullable(eb_references_announcement, cb)),
     ])
+    .chain(values)
     .collect()
 }
 
