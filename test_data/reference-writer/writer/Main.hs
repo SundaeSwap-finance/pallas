@@ -912,7 +912,7 @@ decodeRecords paths = do
              , Set.member n within
              , not (null (Mutation.kinds s))
              ]
-      inputs = "values drawn at this ledger commit, and the headers of the chain blocks " <> T.unwords (map (chainName . fst) blocks) <> " read by its Praos header reader"
+      inputs = "values drawn at this ledger commit, and the headers of the chain blocks " <> T.unwords (map (chainName . fst) blocks) <> " read by the reader of its header form"
       extra = "targets" .= targets <> "inputs" .= (inputs :: T.Text)
       headerClasses = [name | (name, _, _) <- headerKinds]
   header "decode" (map fst decodeKinds <> headerClasses <> sortOn T.toLower (nubOrd (drop (length generated + length headers) (map outClass outs)))) extra
