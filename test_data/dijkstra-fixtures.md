@@ -332,6 +332,31 @@ major version 12 and software tag 0, block 7's one input as
 `9786e790..f24f#0` and its first output as 100000000 lovelace to
 `601597b3..85c5`, and block 11's certificate signers as `e0`.
 
+## Musashi blocks with twelve field headers
+
+Blocks from Musashi, as lowercase hex of the block as the Dolos utxorpc
+`DumpHistory` call served it on 2026-12-07, wrapper and all, no trailing
+newline. Each header body has the twelve field Leios form, and the four
+blocks hold each pairing of the Leios certificate flag and the endorser block
+announcement. A certifying block holds the certified endorser block's
+transactions in its body.
+
+| | |
+| --- | --- |
+| network | Musashi |
+| node image | `ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet@sha256:9f10c52796370fc5a0aaceb81d7ffe492d9ac371970c8ea33ecfba1bae2c16cd` |
+| source | `u5c.musashi.sundae.fi:443` |
+
+| file | slot | block | hash | bytes | tag | txs | why |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| musashi-132627.block | 3000001 | 132627 | `b8f42e75f1b89b8c3e1cf3b14fd2eb16c8f13e8ec86c827fdd79d76bde8b0dfd` | 456303 | 8 | 1836 | a Leios certificate and an announcement |
+| musashi-132631.block | 3000161 | 132631 | `fc4e980ea194f08fe93f785b08e534c67fc21bf1bad489d27bdbdecb2df0f785` | 88700 | 8 | 354 | an announcement without a certificate |
+| musashi-132637.block | 3000301 | 132637 | `a0206349c89a18d4ff44d74a42b673bba0adfe76a1f0c064e3a585665ef097ed` | 11780 | 8 | 44 | neither a certificate nor an announcement |
+| musashi-132645.block | 3000430 | 132645 | `74673cd47d41d8ab4c164f528c5f85e30f65eb4c3a1aac17dbc0c41126f757f5` | 1232010 | 8 | 4964 | a Leios certificate without an announcement |
+
+Each hash is blake2b-256 of the whole header CBOR, read with a Python CBOR
+reader rather than pallas.
+
 ## A guarding redeemer
 
 `dijkstra-guarding-redeemer.tx` is a transaction whose witness set was
