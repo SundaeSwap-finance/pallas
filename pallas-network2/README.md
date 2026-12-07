@@ -85,4 +85,5 @@ while let Some(event) = manager.poll_next().await {
   version data of version 17, with the Peras support flag. Version 16 is
   past the node's latest released version, so its shape is outside this
   crate's semver promise. It also writes a LeiosFetch endorser block in
-  CBOR tag 24, and reads one with or without the tag.
+  CBOR tag 24, and reads one with or without the tag. Each LeiosFetch bitmap
+  window is written as an eight byte string and read as one or as an integer.
