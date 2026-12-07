@@ -231,12 +231,12 @@ mod tests {
 
     #[cfg(feature = "unstable")]
     #[test]
-    fn accepts_v16_with_peras_support() {
-        // We support v15, v16. Peer proposes the same; v16 data has five fields.
+    fn accepts_v17_with_peras_support() {
+        // We support v15, v17. Peer proposes the same, and v17 data has five fields.
         let versions: HashMap<u64, handshake_proto::n2n::VersionData> = [
             (15, make_version_data(MAINNET_MAGIC)),
             (
-                16,
+                17,
                 handshake_proto::n2n::VersionData::new(MAINNET_MAGIC, false, Some(1), Some(false))
                     .with_peras_support(false),
             ),
@@ -268,8 +268,8 @@ mod tests {
 
         assert_eq!(
             accepted,
-            Some((16, Some(false))),
-            "should accept v16 and reply with its peras support flag"
+            Some((17, Some(false))),
+            "should accept v17 and reply with its peras support flag"
         );
         assert_eq!(state.connection, ConnectionState::Initialized);
     }
