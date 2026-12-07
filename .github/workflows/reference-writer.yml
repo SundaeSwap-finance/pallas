@@ -6,6 +6,7 @@ on:
       - test_data/reference-writer/**
       - test_data/ledger-records/**
       - test_data/dijkstranet-*.block
+      - test_data/musashi-*.block
       - .github/workflows/reference-writer.yml
   workflow_dispatch:
     inputs:
@@ -176,7 +177,7 @@ jobs:
           rm -rf "$dir"
           mkdir -p "$dir"
           blocks=()
-          for file in test_data/dijkstranet-*.block; do
+          for file in test_data/dijkstranet-*.block test_data/musashi-*.block; do
             blocks+=("/blocks/${file#test_data/}")
           done
           docker run --rm -v "$PWD/test_data:/blocks:ro" "$IMAGE" decode "${blocks[@]}" > "$dir/decode.jsonl"
