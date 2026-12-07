@@ -39,7 +39,9 @@ import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Governance (GovAction (..), ProposalProcedure (..), VotingProcedures (..))
 import Cardano.Ledger.Core
 import Cardano.Ledger.Dijkstra (DijkstraEra)
-#if MIN_VERSION_cardano_ledger_dijkstra(0,5,0)
+#if MIN_VERSION_cardano_ledger_dijkstra(0,6,0)
+import Cardano.Ledger.Dijkstra.Block.Endorser (EraEndorserBlock (..))
+#elif MIN_VERSION_cardano_ledger_dijkstra(0,5,0)
 import Cardano.Ledger.Dijkstra.Block.Endorser (EbReferences, getEbReferences)
 #endif
 import Cardano.Ledger.Dijkstra.BlockBody (DijkstraEraBlockBody (..))
@@ -173,7 +175,7 @@ arbBytes k i = case k of
     b <- if even i then genSmallDijkstraTxsBlockBody else genSmallDijkstraCertBlockBody
     pure $ serialize' ver (Block h b :: LeiosBlock)
 #if MIN_VERSION_cardano_ledger_dijkstra(0,5,0)
-  KEb -> serialize' ver <$> arbitrary @EbReferences
+  KEb -> serialize' ver <$> arbitrary @EbRefs
 #endif
 
 cddlBytes :: HuddleEnv -> Kind -> Gen BS.ByteString
@@ -595,8 +597,15 @@ blockD headerD (Block h b) =
     , ("peras_cert", opt c (b ^. perasCertBlockBodyL))
     ]
 
-#if MIN_VERSION_cardano_ledger_dijkstra(0,5,0)
-ebD :: EbReferences -> D
+#if MIN_VERSION_cardano_ledger_dijkstra(0,6,0)
+type EbRefs = EbReferences DijkstraEra
+
+ebD :: EbRefs -> D
+ebD x = DOMap [(c h, c n) | (h, n) <- SimpleOMap.assocList (x ^. txRefsEbReferencesG)]
+#elif MIN_VERSION_cardano_ledger_dijkstra(0,5,0)
+type EbRefs = EbReferences
+
+ebD :: EbRefs -> D
 ebD x = DOMap [(c h, c n) | (h, n) <- SimpleOMap.assocList (getEbReferences x)]
 #endif
 
@@ -621,8 +630,10 @@ reading = \case
   KWits -> annotated @(TxWits DijkstraEra) witsD
   KPpu -> plain @(PParamsUpdate DijkstraEra) c
   KBlock -> annotated @LeiosBlock (blockD leiosHeaderD)
-#if MIN_VERSION_cardano_ledger_dijkstra(0,5,0)
-  KEb -> plain @EbReferences ebD
+#if MIN_VERSION_cardano_ledger_dijkstra(0,6,0)
+  KEb -> annotated @EbRefs ebD
+#elif MIN_VERSION_cardano_ledger_dijkstra(0,5,0)
+  KEb -> plain @EbRefs ebD
 #endif
 
 -- Records ---------------------------------------------------------------------
