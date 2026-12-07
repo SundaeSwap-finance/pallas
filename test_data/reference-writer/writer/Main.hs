@@ -59,6 +59,8 @@ import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Protocol.Crypto (StandardCrypto, VRF)
 import qualified Cardano.Protocol.Leios.BlockHeader as Leios
 import qualified Cardano.Protocol.Praos.BlockHeader as Praos
+import Cardano.Protocol.Praos.VRF (InputVRF, vrfLeaderValue, vrfNonceValue)
+import Cardano.Protocol.TPraos.BlockHeader (BoundedNatural (..))
 import Cardano.Protocol.TPraos.OCert (OCert (..))
 import qualified Codec.CBOR.Decoding as Decoding
 import Codec.CBOR.Cuddle.CBOR.Gen (generateFromName)
@@ -100,6 +102,7 @@ import Data.Foldable (toList)
 import Data.Int (Int64)
 import Data.List (foldl', sortOn)
 import Data.Maybe (fromMaybe)
+import Data.Proxy (Proxy (..))
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as Map
 import qualified Data.OMap.Strict as OMap
@@ -510,9 +513,14 @@ txD tx =
     , ("aux", opt auxD (tx ^. auxDataTxL))
     ]
 
--- | The output and the proof of a VRF result.
-vrfD :: VRF.CertifiedVRF (VRF StandardCrypto) a -> [(T.Text, D)]
-vrfD r = [("vrf_output", c (VRF.certifiedOutput r)), ("vrf_proof", c (VRF.certifiedProof r))]
+-- | The output and the proof of a VRF result, with the leader value and the nonce value the Praos rules derive from it.
+vrfD :: VRF.CertifiedVRF (VRF StandardCrypto) InputVRF -> [(T.Text, D)]
+vrfD r =
+  [ ("vrf_output", c (VRF.certifiedOutput r))
+  , ("vrf_proof", c (VRF.certifiedProof r))
+  , ("leader_value", c (bvValue (vrfLeaderValue (Proxy @StandardCrypto) r)))
+  , ("nonce_value", c (vrfNonceValue (Proxy @StandardCrypto) r))
+  ]
 
 -- | The hot key, sequence number, KES period and signature of an operational certificate.
 ocertD :: OCert StandardCrypto -> [(T.Text, D)]
@@ -667,8 +675,8 @@ headerKinds :: [(T.Text, Gen BS.ByteString, BS.ByteString -> Either T.Text D)]
 headerKinds =
   [ ("header praos", serialize' ver <$> praos, praosHeaderReading)
   , ("header_body praos", serialize' ver . Praos.headerBody <$> praos, praosBodyReading)
-  , ("header leios", serialize' ver <$> leios, annotated @(Leios.Header StandardCrypto) leiosHeaderD)
-  , ("header_body leios", serialize' ver . Leios.headerBody <$> leios, annotated @(Leios.HeaderBody StandardCrypto) (DO . leiosBodyD))
+  , ("header leios", serialize' ver <$> leios, leiosHeaderReading)
+  , ("header_body leios", serialize' ver . Leios.headerBody <$> leios, leiosBodyReading)
   , ("block praos", serialize' ver <$> (Block <$> praos <*> genSmallDijkstraTxsBlockBody :: Gen PraosBlock), annotated @PraosBlock (blockD praosHeaderD))
   ]
   where
@@ -679,6 +687,11 @@ headerKinds =
 praosHeaderReading, praosBodyReading :: BS.ByteString -> Either T.Text D
 praosHeaderReading = annotated @(Praos.Header StandardCrypto) praosHeaderD
 praosBodyReading = plain @(Praos.HeaderBody StandardCrypto) (DO . praosBodyD)
+
+-- | The ledger's reading of a header, and of a header body, of the Leios form.
+leiosHeaderReading, leiosBodyReading :: BS.ByteString -> Either T.Text D
+leiosHeaderReading = annotated @(Leios.Header StandardCrypto) leiosHeaderD
+leiosBodyReading = annotated @(Leios.HeaderBody StandardCrypto) (DO . leiosBodyD)
 
 -- | The bytes of the element at an index of a definite array.
 elementAt :: Int -> BS.ByteString -> Either String BS.ByteString
@@ -707,15 +720,32 @@ chainHeader hex = do
 chainName :: FilePath -> T.Text
 chainName path = let file = T.takeWhileEnd (/= '/') (T.pack path) in fromMaybe file (T.stripSuffix ".block" file)
 
+-- | Whether a header body has the twelve fields of the Leios form.
+isLeiosBody :: BS.ByteString -> Bool
+isLeiosBody body = case CBOR.deserialiseFromBytes CBOR.decodeTerm (BSL.fromStrict body) of
+  Right (_, CBOR.TList ts) -> length ts == 12
+  Right (_, CBOR.TListI ts) -> length ts == 12
+  _ -> False
+
 -- | The headers and header bodies of chain blocks, each given as its path and
--- the hex of the block, with the ledger's reading of each by the Praos reader.
+-- the hex of the block, with the ledger's reading of each by the reader of its
+-- header form.
 chainOuts :: [(FilePath, BS.ByteString)] -> [Out]
 chainOuts blocks =
   [ Out class_ (record class_ (chainName path) bs (reading_ bs) mempty)
-  | (class_, part, reading_) <- [("header praos", Right, praosHeaderReading), ("header_body praos", elementAt 0, praosBodyReading)]
+  | (leios, class_, part, reading_) <-
+      [ (False, "header praos", Right, praosHeaderReading)
+      , (False, "header_body praos", elementAt 0, praosBodyReading)
+      , (True, "header leios", Right, leiosHeaderReading)
+      , (True, "header_body leios", elementAt 0, leiosBodyReading)
+      ]
   , (path, hex) <- blocks
-  , let bs = either (\e -> error (path <> ": " <> e)) id (chainHeader hex >>= part)
+  , let headerBytes = orFail path (chainHeader hex)
+  , isLeiosBody (orFail path (elementAt 0 headerBytes)) == leios
+  , let bs = orFail path (part headerBytes)
   ]
+  where
+    orFail path = either (\e -> error (path <> ": " <> e)) id
 
 -- | The sources of generated values, each with the number of values drawn from it.
 sources :: [(String, Int)]
