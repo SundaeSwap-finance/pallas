@@ -90,7 +90,6 @@ jobs:
             --base "$BASE_SHA" \
             --head "$HEAD_SHA" \
             --toolchain nightly-2026-05-25 \
-            --semver-checks never \
             --target-dir "$GITHUB_WORKSPACE/target/surface-audit" \
             --pr-body-file "$RUNNER_TEMP/pr-body.md" \
             --markdown-out "$RUNNER_TEMP/surface-audit.md" \

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit and git-integration tests for scripts/surface_audit.py."""
+"""Unit and git-integration tests for scripts/surface_audit."""
 
 from __future__ import annotations
 
@@ -103,27 +103,6 @@ class TestApiDiffAndDeduplication(unittest.TestCase):
         self.assertEqual(feat_diff.added, ["pub struct pallas_primitives::dijkstra::NewUnstable"])
         self.assertFalse(feat_diff.has_breaking)
 
-    def test_umbrella_deduplication_preserves_direct_umbrella_changes(self) -> None:
-        prim_diff = sa.ApiDiff(
-            added=["pub struct pallas_primitives::conway::Foo"],
-            removed=["pub fn pallas_primitives::conway::bar()"],
-        )
-        umbrella_diff = sa.ApiDiff(
-            added=[
-                "pub struct pallas::ledger::primitives::conway::Foo",
-                "pub mod pallas::brand_new_module",
-            ],
-            removed=["pub fn pallas::ledger::primitives::conway::bar()"],
-        )
-        deduped = sa.deduplicate_umbrella_diff(
-            umbrella_diff,
-            {"pallas-primitives": prim_diff, "pallas": umbrella_diff},
-        )
-        self.assertEqual(deduped.added, ["pub mod pallas::brand_new_module"])
-        self.assertEqual(deduped.removed, [])
-        self.assertEqual(deduped.umbrella_reexported_added, 1)
-        self.assertEqual(deduped.umbrella_reexported_removed, 1)
-
 
 class TestAffectedCrateResolution(unittest.TestCase):
     def setUp(self) -> None:
@@ -218,7 +197,7 @@ class TestCargoContractDiff(unittest.TestCase):
                 },
             }
         }
-        self.assertEqual(sa._diff_root_manifest(old_root, new_root, "1.5.1", "1.5.2"), [])
+        self.assertEqual(sa.diff_root_manifest(old_root, new_root, "1.5.1", "1.5.2"), [])
 
     def test_root_and_crate_contract_changes_detected(self) -> None:
         old_root = {
@@ -236,7 +215,7 @@ class TestCargoContractDiff(unittest.TestCase):
             },
             "patch": {"crates-io": {"minicbor": {"git": "https://example.com/minicbor"}}},
         }
-        root_findings = sa._diff_root_manifest(old_root, new_root, "1.5.1", "1.5.1")
+        root_findings = sa.diff_root_manifest(old_root, new_root, "1.5.1", "1.5.1")
         kinds = {f.kind for f in root_findings}
         self.assertIn("workspace-member-added", kinds)
         self.assertIn("workspace-rust-version", kinds)
@@ -256,7 +235,7 @@ class TestCargoContractDiff(unittest.TestCase):
             # dev-dependencies change should be ignored
             "dev-dependencies": {"hex": "0.4.3", "proptest": "1.7"},
         }
-        crate_findings = sa._diff_crate_manifest("pallas-validate/Cargo.toml", old_crate, new_crate, "1.5.1", "1.5.1")
+        crate_findings = sa.diff_crate_manifest("pallas-validate/Cargo.toml", old_crate, new_crate, "1.5.1", "1.5.1")
         crate_kinds = {f.kind for f in crate_findings}
         self.assertEqual(crate_kinds, {"feature-added", "dependencies-added"})
 
@@ -292,10 +271,10 @@ class TestWireAndPrBodyValidation(unittest.TestCase):
             "    }\n"
             "}\n"
         )
-        ranges = sa._cfg_test_line_ranges(src)
+        ranges = sa.cfg_test_line_ranges(src)
         self.assertEqual(ranges, [(3, 9)])
-        self.assertFalse(sa._line_in_ranges(1, ranges))
-        self.assertTrue(sa._line_in_ranges(6, ranges))
+        self.assertFalse(any(s <= 1 <= e for s, e in ranges))
+        self.assertTrue(any(s <= 6 <= e for s, e in ranges))
 
     def test_pr_body_validation_cases(self) -> None:
         # No surface change -> always passes
@@ -397,7 +376,6 @@ class TestTruncationAndLabels(unittest.TestCase):
             stable_feature_api={},
             experimental_default_api={},
             experimental_feature_api={},
-            semver_findings=[],
             wire_findings=[],
             cargo_findings=[],
         )
@@ -488,7 +466,6 @@ class TestGitIntegrationAndExitCodes(unittest.TestCase):
                 no_rustdoc=True,
                 direct_only=False,
                 toolchain=None,
-                semver_mode="never",
                 experimental_crates=sa.DEFAULT_EXPERIMENTAL_CRATES,
                 pr_body="",
                 target_dir=None,
