@@ -17,12 +17,12 @@ import qualified Mutation
 import qualified SignedChange
 import Cardano.Ledger.Address (DirectDeposits (..))
 import Cardano.Ledger.Allegra.Scripts (Timelock, TimelockRaw (..), ValidityInterval (..))
-import Cardano.Ledger.Alonzo.Scripts (AlonzoEraScript, AlonzoScript (..), plutusScriptBinary, plutusScriptLanguage)
+import Cardano.Ledger.Alonzo.Scripts (AlonzoEraScript (PlutusPurpose), AlonzoScript (..), AsIx (..), plutusScriptBinary, plutusScriptLanguage)
 import Cardano.Ledger.Alonzo.Tx (AlonzoEraTx (..), IsPhase2Valid (..))
 import Cardano.Ledger.Alonzo.TxAuxData (AlonzoTxAuxDataRaw (..))
 import Cardano.Ledger.Alonzo.TxWits (AlonzoEraTxWits (..), TxDats (..), unRedeemers, unTxDats)
 import Cardano.Ledger.Babbage.TxOut (BabbageEraTxOut (..))
-import Cardano.Ledger.BaseTypes (Anchor (..), BoundedRational (..), Port (..), ProtVer (..), StrictMaybe (..), TxIx (..))
+import Cardano.Ledger.BaseTypes (Anchor (..), BoundedRational (..), Exclusive (..), Inclusive (..), Port (..), ProtVer (..), StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Binary (
   Annotator,
   DecCBOR (..),
@@ -60,7 +60,9 @@ import Cardano.Ledger.Dijkstra.Block.Endorser (EbReferences, getEbReferences)
 #endif
 import Cardano.Ledger.Dijkstra.BlockBody (DijkstraEraBlockBody (..))
 import Cardano.Ledger.Dijkstra.HuddleSpec (dijkstraCDDL)
-import Cardano.Ledger.Dijkstra.Scripts (AccountBalanceIntervals (..), DijkstraNativeScriptRaw (..))
+import Cardano.Ledger.Dijkstra.Scripts (AccountBalanceInterval (..), AccountBalanceIntervals (..), DijkstraNativeScriptRaw (..), DijkstraPlutusPurpose (..))
+import Cardano.Ledger.Keys (BootstrapWitness (..), WitVKey (..))
+import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.Dijkstra.TxBody (DijkstraEraTxBody (..), DijkstraTxBodyRaw (..))
 import Cardano.Ledger.Dijkstra.TxCert (DijkstraDelegCert (..), DijkstraTxCert (..))
 import Cardano.Ledger.Mary.Value (MaryValue (..), MultiAsset (..))
@@ -521,7 +523,14 @@ votesD :: VotingProcedures DijkstraEra -> D
 votesD (VotingProcedures m) = keyedMapD voterD (keyedMapD actionIdD voteD) m
 
 intervalsD :: AccountBalanceIntervals DijkstraEra -> D
-intervalsD (AccountBalanceIntervals m) = mapD c c m
+intervalsD (AccountBalanceIntervals m) = mapD c intervalD m
+
+intervalD :: AccountBalanceInterval DijkstraEra -> D
+intervalD = \case
+  AccountBalanceLowerBound (Inclusive l) -> tagged "lower" [("lower", c l)]
+  AccountBalanceUpperBound (Exclusive u) -> tagged "upper" [("upper", c u)]
+  AccountBalanceBothBounds (Inclusive l) (Exclusive u) -> tagged "both" [("lower", c l), ("upper", c u)]
+  AccountBalanceExact x -> tagged "exact" [("coin", c x)]
 
 -- | The fields a top level body and a sub transaction body both hold.
 sharedD ::
@@ -592,12 +601,34 @@ topBodyD body = case bodyD body of
 witsD :: TxWits DijkstraEra -> D
 witsD w =
   DO
-    [ ("vkeys", setD c (w ^. addrTxWitsL))
-    , ("boots", setD c (w ^. bootAddrTxWitsL))
+    [ ("vkeys", keyedD (\(WitVKey k s) -> DO [("vkey", c k), ("sig", c s)]) (w ^. addrTxWitsL))
+    , ("boots", keyedD bootD (w ^. bootAddrTxWitsL))
     , ("scripts", mapD c (scriptD nativeD) (w ^. scriptTxWitsL))
     , ("datums", mapD c dataD (unTxDats (w ^. datsTxWitsL)))
-    , ("redeemers", mapD c (\(d, u) -> DO [("data", dataD d), ("units", c u)]) (unRedeemers (w ^. rdmrsTxWitsL)))
+    , ("redeemers", keyedMapD redeemerKeyD (\(d, ExUnits m s) -> DO [("data", dataD d), ("units", DO [("mem", int m), ("steps", int s)])]) (unRedeemers (w ^. rdmrsTxWitsL)))
     ]
+
+bootD :: BootstrapWitness -> D
+bootD b =
+  DO
+    [ ("key", c (bwKey b))
+    , ("sig", c (bwSignature b))
+    , ("chain_code", c (bwChainCode b))
+    , ("attributes", c (bwAttributes b))
+    ]
+
+-- | The purpose of a redeemer and the index of the item it is for.
+redeemerKeyD :: PlutusPurpose AsIx DijkstraEra -> D
+redeemerKeyD p = DO [("tag", DS t), ("index", int i)]
+  where
+    (t, i) = case p of
+      DijkstraSpending (AsIx x) -> ("spend", x)
+      DijkstraMinting (AsIx x) -> ("mint", x)
+      DijkstraCertifying (AsIx x) -> ("cert", x)
+      DijkstraWithdrawing (AsIx x) -> ("reward", x)
+      DijkstraVoting (AsIx x) -> ("vote", x)
+      DijkstraProposing (AsIx x) -> ("propose", x)
+      DijkstraGuarding (AsIx x) -> ("guard", x)
 
 auxD :: TxAuxData DijkstraEra -> D
 auxD a = case getMemoRawType a of
