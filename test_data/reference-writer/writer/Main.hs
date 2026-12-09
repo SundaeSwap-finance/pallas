@@ -22,7 +22,7 @@ import Cardano.Ledger.Alonzo.Tx (AlonzoEraTx (..), IsPhase2Valid (..))
 import Cardano.Ledger.Alonzo.TxAuxData (AlonzoTxAuxDataRaw (..))
 import Cardano.Ledger.Alonzo.TxWits (AlonzoEraTxWits (..), TxDats (..), unRedeemers, unTxDats)
 import Cardano.Ledger.Babbage.TxOut (BabbageEraTxOut (..))
-import Cardano.Ledger.BaseTypes (StrictMaybe (..))
+import Cardano.Ledger.BaseTypes (Anchor (..), BoundedRational (..), Port (..), ProtVer (..), StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Binary (
   Annotator,
   DecCBOR (..),
@@ -36,8 +36,22 @@ import Cardano.Ledger.Binary (
  )
 import Cardano.Ledger.Block (Block (..))
 import Cardano.Ledger.Conway (ConwayEra)
-import Cardano.Ledger.Conway.Governance (GovAction (..), ProposalProcedure (..), VotingProcedures (..))
+import Cardano.Ledger.Conway.Governance (
+  Constitution (..),
+  GovAction (..),
+  GovActionId (..),
+  GovActionIx (..),
+  GovPurposeId (..),
+  ProposalProcedure (..),
+  Vote (..),
+  Voter (..),
+  VotingProcedure (..),
+  VotingProcedures (..),
+ )
+import Cardano.Ledger.Conway.TxCert (ConwayGovCert (..), Delegatee (..))
 import Cardano.Ledger.Core
+import Cardano.Ledger.Credential (Credential (..))
+import Cardano.Ledger.DRep (DRep (..))
 import Cardano.Ledger.Dijkstra (DijkstraEra)
 #if MIN_VERSION_cardano_ledger_dijkstra(0,6,0)
 import Cardano.Ledger.Dijkstra.Block.Endorser (EraEndorserBlock (..))
@@ -48,7 +62,7 @@ import Cardano.Ledger.Dijkstra.BlockBody (DijkstraEraBlockBody (..))
 import Cardano.Ledger.Dijkstra.HuddleSpec (dijkstraCDDL)
 import Cardano.Ledger.Dijkstra.Scripts (AccountBalanceIntervals (..), DijkstraNativeScriptRaw (..))
 import Cardano.Ledger.Dijkstra.TxBody (DijkstraEraTxBody (..), DijkstraTxBodyRaw (..))
-import Cardano.Ledger.Dijkstra.TxCert (DijkstraTxCert (..))
+import Cardano.Ledger.Dijkstra.TxCert (DijkstraDelegCert (..), DijkstraTxCert (..))
 import Cardano.Ledger.Mary.Value (MaryValue (..), MultiAsset (..))
 import Cardano.Ledger.MemoBytes (getMemoRawType)
 import Cardano.Crypto.Hash (hashToBytes)
@@ -56,8 +70,9 @@ import qualified Cardano.Crypto.VRF as VRF
 import Cardano.Ledger.Plutus.Data (Data, Datum (..), binaryDataToData, dataToBinaryData, getPlutusData, hashBinaryData, hashData)
 import qualified Data.Sequence.Strict as StrictSeq
 import Cardano.Ledger.Plutus.Language (Language (..), PlutusBinary (..))
-import Cardano.Ledger.State (StakePoolParams (..), UTxO (..))
-import Cardano.Ledger.TxIn (TxIn)
+import Cardano.Ledger.Plutus.ToPlutusData (ToPlutusData (..))
+import Cardano.Ledger.State (BlsKey (..), PoolMetadata (..), StakePoolParams (..), StakePoolRelay (..), UTxO (..))
+import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Protocol.Crypto (StandardCrypto, VRF)
 import qualified Cardano.Protocol.Leios.BlockHeader as Leios
 import qualified Cardano.Protocol.Praos.BlockHeader as Praos
@@ -105,6 +120,7 @@ import Data.Int (Int64)
 import Data.List (foldl', sortOn)
 import Data.Maybe (fromMaybe)
 import Data.Proxy (Proxy (..))
+import Data.Ratio (denominator, numerator)
 import qualified Data.List.NonEmpty as NE
 import qualified Data.Map.Strict as Map
 import qualified Data.OMap.Strict as OMap
@@ -333,7 +349,7 @@ nativeD ns = case getMemoRawType ns of
   DijkstraRequireMOf m xs -> tagged "m_of" [("m", int m), ("scripts", DL (map nativeD (toList xs)))]
   DijkstraTimeStart s -> tagged "start" [("slot", c s)]
   DijkstraTimeExpire s -> tagged "expire" [("slot", c s)]
-  DijkstraRequireGuard cr -> tagged "guard" [("cred", c cr)]
+  DijkstraRequireGuard cr -> tagged "guard" [("cred", credD cr)]
 
 timelockD :: Timelock ConwayEra -> D
 timelockD ns = case getMemoRawType ns of
@@ -365,6 +381,55 @@ outD native o =
         , ("script", opt (scriptD native) (o ^. referenceScriptTxOutL))
         ]
 
+-- | A set of composite values, each under the bytes it is written as and read field by field.
+keyedD :: EncCBOR a => (a -> D) -> Set.Set a -> D
+keyedD f s = DMap [(c x, f x) | x <- Set.toList s]
+
+-- | A map with composite keys, each entry under the bytes of its key with the key and the value read field by field.
+keyedMapD :: EncCBOR k => (k -> D) -> (v -> D) -> Map.Map k v -> D
+keyedMapD f g m = DMap [(c k, DO [("key", f k), ("value", g v)]) | (k, v) <- Map.toList m]
+
+credD :: Credential r -> D
+credD = \case
+  KeyHashObj h -> tagged "key" [("hash", c h)]
+  ScriptHashObj h -> tagged "script" [("hash", c h)]
+
+txInD :: TxIn -> D
+txInD (TxIn i (TxIx ix)) = DO [("tx", c i), ("index", int ix)]
+
+ratioD :: BoundedRational r => r -> D
+ratioD r = DO [("numerator", int (numerator q)), ("denominator", int (denominator q))]
+  where
+    q = unboundRational r
+
+anchorD :: Anchor -> D
+anchorD a = DO [("url", c (anchorUrl a)), ("hash", c (anchorDataHash a))]
+
+actionIdD :: GovActionId -> D
+actionIdD a = DO [("tx", c (gaidTxId a)), ("index", int (unGovActionIx (gaidGovActionIx a)))]
+
+purposeD :: GovPurposeId p -> D
+purposeD = actionIdD . unGovPurposeId
+
+drepD :: DRep -> D
+drepD = \case
+  DRepKeyHash h -> tagged "key" [("hash", c h)]
+  DRepScriptHash h -> tagged "script" [("hash", c h)]
+  DRepAlwaysAbstain -> tagged "abstain" []
+  DRepAlwaysNoConfidence -> tagged "no_confidence" []
+
+delegateeD :: Delegatee -> [(T.Text, D)]
+delegateeD = \case
+  DelegStake p -> [("pool", c p), ("drep", DNull)]
+  DelegVote d -> [("pool", DNull), ("drep", drepD d)]
+  DelegStakeVote p d -> [("pool", c p), ("drep", drepD d)]
+
+relayD :: StakePoolRelay -> D
+relayD = \case
+  SingleHostAddr port v4 v6 -> tagged "addr" [("port", opt (int . portToWord16) port), ("ipv4", opt c v4), ("ipv6", opt c v6)]
+  SingleHostName port name -> tagged "name" [("port", opt (int . portToWord16) port), ("dns", c name)]
+  MultiHostName name -> tagged "multi" [("dns", c name)]
+
 certD :: TxCert DijkstraEra -> D
 certD = \case
   DijkstraTxCertPool (RegPool p) ->
@@ -372,30 +437,63 @@ certD = \case
       "pool_reg"
       [ ("operator", c (sppId p))
       , ("vrf", c (sppVrf p))
-      , ("bls", opt c (sppBlsKey p))
+      , ("bls", opt (\k -> DO [("key", c (blsPubKey k)), ("proof", c (blsPossessionProof k))]) (sppBlsKey p))
       , ("pledge", c (sppPledge p))
       , ("cost", c (sppCost p))
-      , ("margin", c (sppMargin p))
+      , ("margin", ratioD (sppMargin p))
       , ("account", c (sppAccountAddress p))
       , ("owners", setD c (sppOwners p))
-      , ("relays", DL (map c (toList (sppRelays p))))
-      , ("metadata", opt c (sppMetadata p))
+      , ("relays", DL (map relayD (toList (sppRelays p))))
+      , ("metadata", opt (\m -> DO [("url", c (pmUrl m)), ("hash", c (pmHash m))]) (sppMetadata p))
       ]
-  cert -> c cert
+  DijkstraTxCertPool (RetirePool p e) -> tagged "pool_retire" [("pool", c p), ("epoch", c e)]
+  DijkstraTxCertDeleg d -> case d of
+    DijkstraRegCert cr coin -> tagged "reg" [("cred", credD cr), ("deposit", c coin)]
+    DijkstraUnRegCert cr coin -> tagged "unreg" [("cred", credD cr), ("refund", c coin)]
+    DijkstraDelegCert cr to -> tagged "deleg" (("cred", credD cr) : delegateeD to)
+    DijkstraRegDelegCert cr to coin -> tagged "reg_deleg" (("cred", credD cr) : delegateeD to <> [("deposit", c coin)])
+  DijkstraTxCertGov g -> case g of
+    ConwayRegDRep cr coin a -> tagged "reg_drep" [("cred", credD cr), ("deposit", c coin), ("anchor", opt anchorD a)]
+    ConwayUnRegDRep cr coin -> tagged "unreg_drep" [("cred", credD cr), ("refund", c coin)]
+    ConwayUpdateDRep cr a -> tagged "update_drep" [("cred", credD cr), ("anchor", opt anchorD a)]
+    ConwayAuthCommitteeHotKey cold hot -> tagged "auth_committee_hot" [("cold", credD cold), ("hot", credD hot)]
+    ConwayResignCommitteeColdKey cold a -> tagged "resign_committee_cold" [("cold", credD cold), ("anchor", opt anchorD a)]
+
+-- | The parameters an update sets, each under its name in the ledger's parameter list, with the ledger's plutus data of its value.
+ppuD :: PParamsUpdate DijkstraEra -> D
+ppuD u = DO (concatMap field (eraPParams @DijkstraEra))
+  where
+    field = \case
+      PParam {ppName = name, ppUpdate = Just (PParamUpdate {ppuLens = l})} -> case u ^. l of
+        SJust v -> [(name, plutusD (toPlutusData v))]
+        SNothing -> []
+      _ -> []
 
 actionD :: GovAction DijkstraEra -> D
 actionD = \case
+  ParameterChange prev u pol ->
+    tagged "parameter_change" [("prev", opt purposeD prev), ("update", ppuD u), ("policy", opt c pol)]
+  HardForkInitiation prev pv ->
+    tagged "hard_fork" [("prev", opt purposeD prev), ("major", c (pvMajor pv)), ("minor", int (pvMinor pv))]
   TreasuryWithdrawals ws pol ->
     tagged "treasury_withdrawals" [("withdrawals", mapD c c ws), ("policy", opt c pol)]
+  NoConfidence prev -> tagged "no_confidence" [("prev", opt purposeD prev)]
   UpdateCommittee prev rm add thr ->
     tagged
       "update_committee"
-      [ ("prev", opt c prev)
-      , ("remove", setD c rm)
-      , ("add", mapD c c add)
-      , ("threshold", c thr)
+      [ ("prev", opt purposeD prev)
+      , ("remove", keyedD credD rm)
+      , ("add", keyedMapD credD c add)
+      , ("threshold", ratioD thr)
       ]
-  a -> c a
+  NewConstitution prev k ->
+    tagged
+      "new_constitution"
+      [ ("prev", opt purposeD prev)
+      , ("anchor", anchorD (constitutionAnchor k))
+      , ("policy", opt c (constitutionGuardrailsScriptHash k))
+      ]
+  InfoAction -> tagged "info" []
 
 proposalD :: ProposalProcedure DijkstraEra -> D
 proposalD p =
@@ -403,11 +501,24 @@ proposalD p =
     [ ("deposit", c (pProcDeposit p))
     , ("account", c (pProcReturnAddr p))
     , ("action", actionD (pProcGovAction p))
-    , ("anchor", c (pProcAnchor p))
+    , ("anchor", anchorD (pProcAnchor p))
+    ]
+
+voterD :: Voter -> D
+voterD = \case
+  CommitteeVoter cr -> tagged "committee" [("cred", credD cr)]
+  DRepVoter cr -> tagged "drep" [("cred", credD cr)]
+  StakePoolVoter h -> tagged "pool" [("hash", c h)]
+
+voteD :: VotingProcedure DijkstraEra -> D
+voteD v =
+  DO
+    [ ("vote", DS (case vProcVote v of VoteNo -> "no"; VoteYes -> "yes"; Abstain -> "abstain"))
+    , ("anchor", opt anchorD (vProcAnchor v))
     ]
 
 votesD :: VotingProcedures DijkstraEra -> D
-votesD (VotingProcedures m) = mapD c (mapD c c) m
+votesD (VotingProcedures m) = keyedMapD voterD (keyedMapD actionIdD voteD) m
 
 intervalsD :: AccountBalanceIntervals DijkstraEra -> D
 intervalsD (AccountBalanceIntervals m) = mapD c c m
@@ -422,8 +533,8 @@ sharedD ::
   ValidityInterval ->
   [(T.Text, D)]
 sharedD ins refs outs certs (Withdrawals ws) vldt =
-  [ ("inputs", setD c ins)
-  , ("reference_inputs", setD c refs)
+  [ ("inputs", keyedD txInD ins)
+  , ("reference_inputs", keyedD txInD refs)
   , ("outputs", DL (map (outD nativeD . sizedValue) outs))
   , ("certs", osetD certD certs)
   , ("withdrawals", mapD c c ws)
@@ -437,10 +548,10 @@ bodyD body = case getMemoRawType body of
     DO $
       sharedD dtbrSpendInputs dtbrReferenceInputs (toList dtbrOutputs) dtbrCerts dtbrWithdrawals dtbrVldt
         <> [ ("fee", c dtbrFee)
-           , ("collateral", setD c dtbrCollateralInputs)
+           , ("collateral", keyedD txInD dtbrCollateralInputs)
            , ("collateral_return", opt (outD nativeD . sizedValue) dtbrCollateralReturn)
            , ("total_collateral", opt c dtbrTotalCollateral)
-           , ("guards", osetD c dtbrGuards)
+           , ("guards", osetD credD dtbrGuards)
            , ("mint", multiD dtbrMint)
            , ("script_data_hash", opt c dtbrScriptIntegrityHash)
            , ("aux_hash", opt c dtbrAuxDataHash)
@@ -450,7 +561,7 @@ bodyD body = case getMemoRawType body of
            , ("treasury", opt c dtbrCurrentTreasuryValue)
            , ("donation", c dtbrTreasuryDonation)
            , ("sub_txs", DOMap [(c k, subTxD v) | (k, v) <- OMap.assocList dtbrSubTransactions])
-           , ("top_guards", mapD c (opt dataD) dtbrRequiredTopLevelGuards)
+           , ("top_guards", keyedMapD credD (opt dataD) dtbrRequiredTopLevelGuards)
            , ("deposits", mapD c c (unDirectDeposits dtbrDirectDeposits))
            , ("balance_intervals", intervalsD dtbrAccountBalanceIntervals)
            , ("starting_balance_intervals", intervalsD dtbrStartingAccountBalanceIntervals)
@@ -458,7 +569,7 @@ bodyD body = case getMemoRawType body of
   DijkstraSubTxBodyRaw {..} ->
     DO $
       sharedD dstbrSpendInputs dstbrReferenceInputs (toList dstbrOutputs) dstbrCerts dstbrWithdrawals dstbrVldt
-        <> [ ("guards", osetD c dstbrGuards)
+        <> [ ("guards", osetD credD dstbrGuards)
            , ("mint", multiD dstbrMint)
            , ("script_data_hash", opt c dstbrScriptIntegrityHash)
            , ("aux_hash", opt c dstbrAuxDataHash)
@@ -467,7 +578,7 @@ bodyD body = case getMemoRawType body of
            , ("proposals", osetD proposalD dstbrProposalProcedures)
            , ("treasury", opt c dstbrCurrentTreasuryValue)
            , ("donation", c dstbrTreasuryDonation)
-           , ("top_guards", mapD c (opt dataD) dstbrRequiredTopLevelGuards)
+           , ("top_guards", keyedMapD credD (opt dataD) dstbrRequiredTopLevelGuards)
            , ("deposits", mapD c c (unDirectDeposits dstbrDirectDeposits))
            , ("balance_intervals", intervalsD dstbrAccountBalanceIntervals)
            ]
@@ -628,7 +739,7 @@ reading = \case
   KTx -> annotated @(Tx TopTx DijkstraEra) txD
   KBody -> annotated @(TxBody TopTx DijkstraEra) topBodyD
   KWits -> annotated @(TxWits DijkstraEra) witsD
-  KPpu -> plain @(PParamsUpdate DijkstraEra) c
+  KPpu -> plain @(PParamsUpdate DijkstraEra) ppuD
   KBlock -> annotated @LeiosBlock (blockD leiosHeaderD)
 #if MIN_VERSION_cardano_ledger_dijkstra(0,6,0)
   KEb -> annotated @EbRefs ebD
