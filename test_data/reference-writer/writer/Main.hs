@@ -437,7 +437,7 @@ certD = \case
       "pool_reg"
       [ ("operator", c (sppId p))
       , ("vrf", c (sppVrf p))
-      , ("bls", opt (\k -> DO [("key", c (blsPubKey k)), ("proof", c (blsPossessionProof k))]) (sppBlsKey p))
+      , ("bls", opt (\k -> DO [("key", c (encodeFixedSized (blsPubKey k))), ("proof", c (encodeFixedSized (blsPossessionProof k)))]) (sppBlsKey p))
       , ("pledge", c (sppPledge p))
       , ("cost", c (sppCost p))
       , ("margin", ratioD (sppMargin p))
