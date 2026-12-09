@@ -23,6 +23,7 @@ executable reference-writer
     cuddle,
     cardano-binary,
     cardano-crypto-class,
+    cardano-crypto-leios,
     cardano-data,
     cardano-strict-containers,
     cardano-ledger-binary:{cardano-ledger-binary, testlib},
