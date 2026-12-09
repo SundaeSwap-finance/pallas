@@ -15,6 +15,7 @@ module Main (main) where
 import qualified Build
 import qualified Mutation
 import qualified SignedChange
+import Cardano.Crypto.Leios (LeiosCert (..))
 import Cardano.Ledger.Address (DirectDeposits (..))
 import Cardano.Ledger.Allegra.Scripts (Timelock, TimelockRaw (..), ValidityInterval (..))
 import Cardano.Ledger.Alonzo.Scripts (AlonzoEraScript (PlutusPurpose), AlonzoScript (..), AsIx (..), plutusScriptBinary, plutusScriptLanguage)
@@ -746,7 +747,7 @@ blockD headerD (Block h b) =
   DO
     [ ("header", headerD h)
     , ("txs", DL (map txD (toList (b ^. txSeqBlockBodyL))))
-    , ("leios_cert", opt c (b ^. leiosCertBlockBodyL))
+    , ("leios_cert", opt (\(LeiosCert bf sig) -> DO [("signers", c bf), ("signature", c sig)]) (b ^. leiosCertBlockBodyL))
     , ("peras_cert", opt c (b ^. perasCertBlockBodyL))
     ]
 
