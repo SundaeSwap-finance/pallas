@@ -12,3 +12,5 @@ RELEASE.md
 
 # temp while local development
 pallas-client
+__pycache__/
+*.pyc

@@ -333,6 +333,21 @@ cargo test
         self.assertFalse(res.passed)
         self.assertEqual(res.status, "missing-explanation")
 
+        # Contradictory "No public surface changes" checkbox when surface DID change (even with prose!)
+        contradictory_body = """
+## Public Surface Impact
+
+- [x] No public surface changes (internal / tests / docs / examples only)
+
+Adds a helper method on `MultiEraTx` for downstream callers, keeping the change minimal.
+"""
+        res = sa.validate_pr_body(contradictory_body, surface_changed=True)
+        self.assertFalse(res.passed)
+        self.assertEqual(res.status, "contradictory-checkbox")
+        # Same checkbox passes when no surface changed
+        res_ok = sa.validate_pr_body(contradictory_body, surface_changed=False)
+        self.assertTrue(res_ok.passed)
+
         # Real justification
         valid_body = """
 ## Summary

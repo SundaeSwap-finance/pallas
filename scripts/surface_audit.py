@@ -1265,6 +1265,10 @@ PR_SECTION_HEADER_RE = re.compile(r"^#{2,3}\s+Public\s+Surface\s+Impact\s*$", re
 NEXT_SECTION_RE = re.compile(r"^#{1,3}\s+\S", re.MULTILINE)
 HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 CHECKBOX_LINE_RE = re.compile(r"^\s*[-*]\s*\[[ xX]\]\s*.*$")
+NO_SURFACE_CHECKBOX_RE = re.compile(
+    r"^\s*[-*]\s*\[[xX]\]\s*No\s+public\s+surface\s+changes\b",
+    re.IGNORECASE | re.MULTILINE,
+)
 PLACEHOLDER_ONLY_RE = re.compile(
     r"^(?:none|n/?a|no\s+public\s+surface\s+(?:impact|changes?)|tbd|todo|placeholder|describe\s+.*)\.?$",
     re.IGNORECASE,
@@ -1321,6 +1325,19 @@ def validate_pr_body(pr_body: str, *, surface_changed: bool) -> PrBodyCheck:
             message=(
                 "Public surface changed, but PR description is missing a "
                 "`## Public Surface Impact` section explaining what changed and why it is minimal and necessary."
+            ),
+        )
+
+    section_no_comments = HTML_COMMENT_RE.sub("", section)
+    if NO_SURFACE_CHECKBOX_RE.search(section_no_comments):
+        return PrBodyCheck(
+            checked=True,
+            required=True,
+            passed=False,
+            status="contradictory-checkbox",
+            message=(
+                "Public surface changed, but `No public surface changes` is checked in "
+                "`## Public Surface Impact`; uncheck it and describe what changed and why it is minimal and necessary."
             ),
         )
 
@@ -1607,6 +1624,32 @@ def truncate_markdown(markdown: str, *, max_chars: int = SAFE_COMMENT_LIMIT, bas
 # ---------------------------------------------------------------------------
 
 
+def _init_worktree_submodules(repo_root: Path, wt: Path) -> None:
+    """Initialize worktree submodules from local repo clones when present."""
+    gitmodules = wt / ".gitmodules"
+    if not gitmodules.is_file():
+        return
+    proc = run_cmd(
+        ["git", "config", "--file", str(gitmodules), "--get-regexp", r"^submodule\..*\.path$"],
+        cwd=wt,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return
+    for line in proc.stdout.splitlines():
+        parts = line.strip().split(None, 1)
+        if len(parts) != 2:
+            continue
+        sub_path = parts[1]
+        local_ref = repo_root / sub_path
+        if (local_ref / ".git").exists():
+            run_cmd(
+                ["git", "submodule", "update", "--init", "--reference", str(local_ref), "--", sub_path],
+                cwd=wt,
+                check=False,
+            )
+
+
 def run_audit(
     *,
     repo_root: Path,
@@ -1693,6 +1736,7 @@ def run_audit(
                     cwd=repo_root,
                 )
                 created_worktrees.append(wt)
+                _init_worktree_submodules(repo_root, wt)
 
             raw_default_diffs: dict[str, ApiDiff] = {}
             raw_feature_diffs: dict[str, ApiDiff] = {}

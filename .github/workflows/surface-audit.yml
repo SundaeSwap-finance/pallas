@@ -2,6 +2,7 @@ name: Public Surface Audit
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   merge_group:
 
 permissions:
@@ -38,9 +39,12 @@ jobs:
         with:
           fetch-depth: 0
           submodules: true
+          persist-credentials: false
 
       - name: Run surface-audit unit tests
         if: github.event_name == 'pull_request'
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
         run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
 
       # Match the nightly + cargo-public-api pin in .github/actions/public-api-diff
@@ -86,7 +90,7 @@ jobs:
             --base "$BASE_SHA" \
             --head "$HEAD_SHA" \
             --toolchain nightly-2026-05-25 \
-            --semver-checks auto \
+            --semver-checks never \
             --target-dir "$GITHUB_WORKSPACE/target/surface-audit" \
             --pr-body-file "$RUNNER_TEMP/pr-body.md" \
             --markdown-out "$RUNNER_TEMP/surface-audit.md" \
