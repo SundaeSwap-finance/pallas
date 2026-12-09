@@ -65,6 +65,7 @@ import Cardano.Ledger.Dijkstra.BlockBody (DijkstraEraBlockBody (..))
 import Cardano.Ledger.Dijkstra.HuddleSpec (dijkstraCDDL)
 import Cardano.Ledger.Dijkstra.Scripts (AccountBalanceInterval (..), AccountBalanceIntervals (..), DijkstraNativeScriptRaw (..), DijkstraPlutusPurpose (..))
 import Cardano.Ledger.Keys (BootstrapWitness (..), WitVKey (..))
+import qualified Cardano.Ledger.Metadata as Md
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.Dijkstra.TxBody (DijkstraEraTxBody (..), DijkstraTxBodyRaw (..))
 import Cardano.Ledger.Dijkstra.TxCert (DijkstraDelegCert (..), DijkstraTxCert (..))
@@ -637,10 +638,17 @@ auxD :: TxAuxData DijkstraEra -> D
 auxD a = case getMemoRawType a of
   AlonzoTxAuxDataRaw md ns ps ->
     DO
-      [ ("metadata", mapD c c md)
+      [ ("metadata", mapD c metadatumD md)
       , ("native", DL (map nativeD (toList ns)))
       , ("plutus", mapD (DS . langName) (DL . map binD . NE.toList) ps)
       ]
+
+-- | A metadata value, a list or a map by its items and any other value whole.
+metadatumD :: Md.Metadatum -> D
+metadatumD = \case
+  Md.List xs -> tagged "list" [("items", DL (map metadatumD xs))]
+  Md.Map kvs -> tagged "map" [("entries", DL [DL [metadatumD k, metadatumD v] | (k, v) <- kvs])]
+  x -> c x
 
 subTxD :: Tx SubTx DijkstraEra -> D
 subTxD tx =
