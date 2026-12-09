@@ -35,6 +35,9 @@ import Cardano.Ledger.Binary (
   serialize',
  )
 import Cardano.Ledger.Block (Block (..))
+#if MIN_VERSION_cardano_protocol(0,3,0)
+import Cardano.Ledger.Block (BlockHeaderVersionInfo (..), EbReferencesAnnouncement (..))
+#endif
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Governance (
   Constitution (..),
@@ -703,13 +706,13 @@ leiosBodyD hb =
     <> ocertD (Leios.hbOCert hb)
     <> [
 #if MIN_VERSION_cardano_protocol(0,3,0)
-         ("version", c (Leios.hbVersionInfo hb))
+         ("version", let v = Leios.hbVersionInfo hb in DO [("major", int (bhviHighestSupportedMajorVersion v)), ("tag", int (bhviSelfReportedSoftwareTag v))])
 #else
          ("version", c (Leios.hbProtVer hb))
 #endif
        , ("leios_cert", DB (Leios.hbBlockBodyContainsLeiosCert hb))
 #if MIN_VERSION_cardano_protocol(0,3,0)
-       , ("eb", opt c (Leios.hbEbReferencesAnnouncement hb))
+       , ("eb", opt (\a -> DO [("hash", c (ebReferencesAnnouncementHash a)), ("size", int (ebReferencesAnnouncementSize a))]) (Leios.hbEbReferencesAnnouncement hb))
 #else
        , ("eb", opt c (Leios.hbEbAnnouncement hb))
 #endif
