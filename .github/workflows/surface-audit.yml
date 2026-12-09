@@ -1,0 +1,205 @@
+name: Public Surface Audit
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: short
+  # Advisory by default ("0"). Set repo variable SURFACE_AUDIT_STRICT=1 to
+  # enforce the ## Public Surface Impact explanation on surface-changing PRs.
+  SURFACE_AUDIT_STRICT: ${{ vars.SURFACE_AUDIT_STRICT || '0' }}
+
+jobs:
+  surface-audit:
+    name: Public Surface Audit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Merge queue pass-through
+        if: github.event_name == 'merge_group'
+        run: echo "Public Surface Audit is an advisory PR check; passing merge_group."
+
+      - name: Checkout sources
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+
+      - name: Run surface-audit unit tests
+        if: github.event_name == 'pull_request'
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
+      # Match the nightly + cargo-public-api pin in .github/actions/public-api-diff
+      # so toolchain and rustdoc JSON format stay in sync.
+      - name: Install nightly toolchain for rustdoc JSON
+        if: github.event_name == 'pull_request'
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-05-25
+
+      - name: Cache Cargo artifacts
+        if: github.event_name == 'pull_request'
+        uses: Swatinem/rust-cache@v2
+        env:
+          RUSTUP_TOOLCHAIN: nightly-2026-05-25
+        with:
+          shared-key: surface-audit-nightly-2026-05-25-${{ hashFiles('Cargo.toml') }}
+
+      - name: Install cargo-public-api
+        if: github.event_name == 'pull_request'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-public-api@0.52.0
+
+      - name: Write PR body to temp file
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+
+      - name: Run public surface audit
+        id: audit
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set +e
+          ./scripts/surface-audit \
+            --base "$BASE_SHA" \
+            --head "$HEAD_SHA" \
+            --toolchain nightly-2026-05-25 \
+            --semver-checks auto \
+            --target-dir "$GITHUB_WORKSPACE/target/surface-audit" \
+            --pr-body-file "$RUNNER_TEMP/pr-body.md" \
+            --markdown-out "$RUNNER_TEMP/surface-audit.md" \
+            --comment-out "$RUNNER_TEMP/surface-audit-comment.md" \
+            --json-out "$RUNNER_TEMP/surface-audit.json" \
+            --quiet
+          rc=$?
+          set -e
+
+          echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+          if [[ -f "$RUNNER_TEMP/surface-audit.md" ]]; then
+            cat "$RUNNER_TEMP/surface-audit.md" >> "$GITHUB_STEP_SUMMARY"
+            echo "has_report=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_report=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          # Exit code 2 means a real tool/runtime failure: fail immediately.
+          if [[ "$rc" -eq 2 ]]; then
+            echo "::error::surface-audit encountered a tool error (exit code 2)."
+            exit 2
+          fi
+
+      - name: Update sticky PR comment and surface labels (same-repo PRs only)
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          steps.audit.outputs.has_report == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- pallas-surface-audit -->';
+            const maxChars = 65536;
+            const commentPath = `${process.env.RUNNER_TEMP}/surface-audit-comment.md`;
+            const jsonPath = `${process.env.RUNNER_TEMP}/surface-audit.json`;
+
+            let body = fs.readFileSync(commentPath, 'utf8');
+            if (body.length > maxChars) {
+              const notice = '\n\n---\n> Truncated to fit GitHub comment limit; see workflow summary.\n';
+              body = body.slice(0, maxChars - notice.length) + notice;
+            }
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.payload.pull_request.number;
+
+            // Upsert single sticky comment.
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+              per_page: 100,
+            });
+            const existing = comments.find(
+              (c) => c.user && c.user.type === 'Bot' && c.body && c.body.includes(marker)
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
+
+            // Label hygiene: only apply surface:* labels that already exist in the repo.
+            const report = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+            const desired = new Set(report.summary.recommended_labels || []);
+            const repoLabels = await github.paginate(github.rest.issues.listLabelsForRepo, {
+              owner,
+              repo,
+              per_page: 100,
+            });
+            const existingRepoLabelNames = new Set(repoLabels.map((l) => l.name));
+
+            const prLabels = (context.payload.pull_request.labels || []).map((l) => l.name);
+            const currentSurfaceLabels = new Set(prLabels.filter((n) => n.startsWith('surface:')));
+
+            const toAdd = [...desired].filter(
+              (l) => existingRepoLabelNames.has(l) && !currentSurfaceLabels.has(l)
+            );
+            const toRemove = [...currentSurfaceLabels].filter((l) => !desired.has(l));
+
+            if (toAdd.length > 0) {
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number,
+                labels: toAdd,
+              });
+            }
+            for (const label of toRemove) {
+              try {
+                await github.rest.issues.removeLabel({
+                  owner,
+                  repo,
+                  issue_number,
+                  name: label,
+                });
+              } catch (err) {
+                if (err.status !== 404) throw err;
+              }
+            }
+
+      - name: Enforce strict PR justification policy
+        if: github.event_name == 'pull_request' && steps.audit.outputs.exit_code == '1'
+        run: |
+          echo "::error::Public surface changed without an explanation in '## Public Surface Impact' (SURFACE_AUDIT_STRICT=1)."
+          exit 1
