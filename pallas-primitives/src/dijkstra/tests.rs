@@ -1,11 +1,18 @@
 use super::{
     AccountBalanceInterval, AccountBalanceIntervals, AuxiliaryData, Block, BlockTransaction,
-    Certificate, CostModels, DRep, EndorserBlock, GovAction, Guards, Header, MempoolTransaction,
-    NativeScript, NonEmptySet, ProposalProcedure, Set, SetArm, StakeCredential, TransactionBody,
-    TransactionOutput, Value, WitnessSet,
+    Certificate, CostModels, DRep, DatumOption, EbReferencesAnnouncement, EndorserBlock, GovAction,
+    Guards, Header, HeaderBody, HeaderVersionInfo, MempoolTransaction, NativeScript, NonEmptySet,
+    OperationalCert, PlutusData, ProposalProcedure, ProtocolParamUpdate, RationalNumber, Relay,
+    ScriptRef, Set, SetArm, StakeCredential, SubTransactionBody, TransactionBody,
+    TransactionOutput, Value, Voter, VrfCert, WitnessSet,
 };
+use crate::flat_enum::{assert_reads_either_length_form, decode_all};
+use crate::{BigInt, Nonce, NonceVariant};
 use pallas_codec::minicbor;
-use pallas_codec::utils::{KeepRaw, Nullable};
+use pallas_codec::utils::{Bytes, CborWrap, KeepRaw, Nullable};
+use pallas_crypto::hash::{Hash, Hasher};
+use proptest::prelude::*;
+use std::collections::{BTreeMap, BTreeSet};
 
 type BlockWrapper<'b> = (u16, Block<'b>);
 
@@ -71,6 +78,14 @@ const TEST_BLOCKS: &[(&str, &str)] = &[
         "dijkstra15",
         include_str!("../../../test_data/dijkstra15.block"),
     ),
+    (
+        "dijkstra-rc-2026w42-7",
+        include_str!("../../../test_data/dijkstra-rc-2026w42-7.block"),
+    ),
+    (
+        "dijkstra-rc-2026w42-11",
+        include_str!("../../../test_data/dijkstra-rc-2026w42-11.block"),
+    ),
 ];
 
 /// Blocks from before the fork. Their bodies are the Conway five element
@@ -116,9 +131,8 @@ fn block_of(name: &str) -> Block<'static> {
     block
 }
 
-fn header_of(name: &str) -> Header {
-    let block = block_of(name);
-    minicbor::decode(block.header.raw_cbor()).unwrap()
+fn header_of(name: &str) -> Header<'static> {
+    block_of(name).header.unwrap()
 }
 
 #[test]
@@ -227,8 +241,8 @@ fn transaction_payloads_reencode_to_their_wire_bytes() {
 
     assert_eq!(
         (bodies, witness_sets, auxiliary_data),
-        (45, 45, 5),
-        "the fixtures should carry forty five transactions, each with a body and a witness set, five of them with auxiliary data"
+        (46, 46, 5),
+        "the fixtures should carry forty six transactions, each with a body and a witness set, five of them with auxiliary data"
     );
 }
 
@@ -295,6 +309,204 @@ fn transactions_with_indefinite_length_byte_strings_decode_and_keep_their_ids() 
             *tx_hex,
             "{name}: the transaction should re-encode to the bytes it was read from"
         );
+    }
+}
+
+/// Musashi headers, provenance in `test_data/dijkstra-fixtures.md`.
+const MUSASHI_HEADERS: &[(&str, &str)] = &[
+    (
+        "musashi-9727",
+        include_str!("../../../test_data/musashi-9727.header"),
+    ),
+    (
+        "musashi-11726",
+        include_str!("../../../test_data/musashi-11726.header"),
+    ),
+    (
+        "musashi-12504",
+        include_str!("../../../test_data/musashi-12504.header"),
+    ),
+    (
+        "musashi-13449",
+        include_str!("../../../test_data/musashi-13449.header"),
+    ),
+];
+
+/// The node's reading of each header in a readings file, as the CBOR of each column, by header name.
+fn header_readings(
+    file: &'static str,
+) -> BTreeMap<&'static str, BTreeMap<&'static str, &'static str>> {
+    let mut lines = file.lines();
+    let columns = lines
+        .next()
+        .unwrap_or_default()
+        .split(' ')
+        .collect::<Vec<_>>();
+    lines
+        .map(|line| {
+            let fields = line.split(' ').collect::<Vec<_>>();
+            assert_eq!(
+                fields.len(),
+                columns.len(),
+                "{}: a field for each column",
+                fields[0]
+            );
+            (
+                fields[0],
+                columns[1..]
+                    .iter()
+                    .copied()
+                    .zip(fields[1..].iter().copied())
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+/// The CBOR of a value, as lowercase hex.
+fn cbor_hex<T: minicbor::Encode<()>>(value: &T) -> String {
+    hex::encode(minicbor::to_vec(value).unwrap())
+}
+
+/// The ledger's leader value, the natural number whose big endian bytes are a leader output.
+fn leader_value(output: &[u8; 32]) -> BigInt {
+    let start = output
+        .iter()
+        .position(|byte| *byte != 0)
+        .unwrap_or(output.len());
+    BigInt::BigUInt(output[start..].to_vec().into())
+}
+
+/// The ledger's nonce value, the Blake2b-256 of a nonce output.
+fn nonce_value(output: &[u8]) -> Nonce {
+    Nonce {
+        variant: NonceVariant::Nonce,
+        hash: Some(Hasher::<256>::hash(output)),
+    }
+}
+
+#[test]
+fn dijkstra_headers_read_as_the_node_reads_them() {
+    let readings = header_readings(include_str!(
+        "../../../test_data/musashi-header-readings.txt"
+    ));
+    let headers = MUSASHI_HEADERS
+        .iter()
+        .map(|(name, header_hex)| (*name, hex::decode(header_hex).unwrap()))
+        .collect::<BTreeMap<_, _>>();
+    assert_eq!(
+        readings.keys().collect::<Vec<_>>(),
+        headers.keys().collect::<Vec<_>>(),
+        "a reading for each header"
+    );
+
+    for (name, bytes) in &headers {
+        let header: KeepRaw<Header> = minicbor::decode(bytes)
+            .unwrap_or_else(|e| panic!("{name} should decode as a Dijkstra header: {e}"));
+        let Header {
+            header_body,
+            body_signature,
+        } = &*header;
+        let HeaderBody {
+            block_number,
+            slot,
+            prev_hash,
+            issuer_vkey,
+            vrf_vkey,
+            vrf_result: VrfCert(vrf_output, vrf_proof),
+            block_body_size,
+            block_body_hash,
+            operational_cert:
+                OperationalCert {
+                    operational_cert_hot_vkey,
+                    operational_cert_sequence_number,
+                    operational_cert_kes_period,
+                    operational_cert_sigma,
+                },
+            header_version_info,
+            block_body_contains_leios_cert,
+            eb_references_announcement,
+        } = &**header_body;
+        let values = vec![
+            (
+                "leader_vrf_output()",
+                "leader_value",
+                cbor_hex(&leader_value(
+                    &header_body.leader_vrf_output().try_into().unwrap_or_else(
+                        |output: Vec<u8>| {
+                            panic!("{name}: leader_vrf_output() of {} bytes", output.len())
+                        },
+                    ),
+                )),
+            ),
+            (
+                "nonce_vrf_output()",
+                "nonce_value",
+                cbor_hex(&nonce_value(&header_body.nonce_vrf_output())),
+            ),
+            ("block_number", "block_no", cbor_hex(block_number)),
+            ("slot", "slot", cbor_hex(slot)),
+            ("prev_hash", "prev", cbor_hex(prev_hash)),
+            ("issuer_vkey", "issuer_vk", cbor_hex(issuer_vkey)),
+            ("vrf_vkey", "vrf_vk", cbor_hex(vrf_vkey)),
+            ("vrf_result output", "vrf_output", cbor_hex(vrf_output)),
+            ("vrf_result proof", "vrf_proof", cbor_hex(vrf_proof)),
+            ("block_body_size", "body_size", cbor_hex(block_body_size)),
+            ("block_body_hash", "body_hash", cbor_hex(block_body_hash)),
+            (
+                "operational_cert_hot_vkey",
+                "ocert_hot_vk",
+                cbor_hex(operational_cert_hot_vkey),
+            ),
+            (
+                "operational_cert_sequence_number",
+                "ocert_n",
+                cbor_hex(operational_cert_sequence_number),
+            ),
+            (
+                "operational_cert_kes_period",
+                "ocert_kes_period",
+                cbor_hex(operational_cert_kes_period),
+            ),
+            (
+                "operational_cert_sigma",
+                "ocert_sigma",
+                cbor_hex(operational_cert_sigma),
+            ),
+            (
+                "header_version_info",
+                "version",
+                cbor_hex(header_version_info),
+            ),
+            (
+                "block_body_contains_leios_cert",
+                "leios_cert",
+                cbor_hex(block_body_contains_leios_cert),
+            ),
+            (
+                "eb_references_announcement",
+                "eb",
+                cbor_hex(eb_references_announcement),
+            ),
+            ("body_signature", "sig", cbor_hex(body_signature)),
+        ];
+
+        let reading = &readings[name];
+        assert_eq!(
+            values
+                .iter()
+                .map(|(_, column, _)| *column)
+                .collect::<BTreeSet<_>>(),
+            reading
+                .keys()
+                .copied()
+                .filter(|column| *column != "hash")
+                .collect(),
+            "{name}: each column of the reading but the header hash, which pallas-traverse computes, is compared"
+        );
+        for (accessor, column, pallas) in values {
+            assert_eq!(pallas, reading[column], "{name}: {accessor}");
+        }
     }
 }
 
@@ -384,13 +596,13 @@ fn dijkstra_header_is_not_a_babbage_header() {
         let leios_tail = minicbor::to_vec(as_dijkstra.header_body.block_body_contains_leios_cert)
             .unwrap()
             .len()
-            + minicbor::to_vec(&as_dijkstra.header_body.eb_announcement)
+            + minicbor::to_vec(&as_dijkstra.header_body.eb_references_announcement)
                 .unwrap()
                 .len();
         assert_eq!(
             raw.len() - babbage_bytes.len(),
             leios_tail,
-            "{name}: the dropped tail should be exactly block_body_contains_leios_cert plus eb_announcement"
+            "{name}: the dropped tail should be exactly block_body_contains_leios_cert plus eb_references_announcement"
         );
 
         assert_eq!(minicbor::to_vec(&as_dijkstra).unwrap(), raw);
@@ -399,19 +611,19 @@ fn dijkstra_header_is_not_a_babbage_header() {
     let empty: Header = header_of("dijkstra1");
     assert!(!empty.header_body.block_body_contains_leios_cert);
     assert!(matches!(
-        empty.header_body.eb_announcement,
+        empty.header_body.eb_references_announcement,
         crate::Nullable::Null
     ));
 
     let populated: Header = header_of("dijkstra8");
     assert!(populated.header_body.block_body_contains_leios_cert);
     assert!(matches!(
-        populated.header_body.eb_announcement,
+        populated.header_body.eb_references_announcement,
         crate::Nullable::Some(_)
     ));
 
     let width = |h: &Header| {
-        minicbor::to_vec(&h.header_body.eb_announcement)
+        minicbor::to_vec(&h.header_body.eb_references_announcement)
             .unwrap()
             .len()
     };
@@ -624,8 +836,9 @@ const ABSENT_RULES: &[&str] = &[
     "transaction",
     // Renamed to `mempool_transaction`.
     "transaction_mempool",
-    // Renamed to `eb_announcement`.
+    // Renamed to `eb_announcement`, then to `eb_references_announcement`.
     "leios_announcement",
+    "eb_announcement",
     // Renamed to `bls_key`.
     "leios_key",
     // Deleted with `redeemers`' array arm.
@@ -659,8 +872,10 @@ const NOT_RULES: &[&str] = &[
     "deposit",
     "eb_hash",
     "eb_size",
+    "highest_supported_major_version",
     "is_valid",
     "pledge",
+    "self_reported_software_tag",
     "signers",
     "success",
     "ttl",
@@ -898,6 +1113,338 @@ fn every_leios_fetch_citation_matches_the_leios_fetch_messages() {
     assert!(!defines_rule(LEIOS_FETCH_CDDL, "block_body"));
 }
 
+const BABBAGE_MODEL_RS: &str = include_str!("../babbage/model.rs");
+
+/// The text of the CDDL rule `name` in `text`, from its name to the next blank line, with comments removed.
+fn rule_text(text: &str, name: &str) -> Option<String> {
+    let mut lines = text.lines().skip_while(|line| {
+        !line
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.trim_start().starts_with('='))
+    });
+    let first = lines.next()?;
+    Some(
+        std::iter::once(first)
+            .chain(lines.take_while(|line| !line.trim().is_empty()))
+            .map(|line| line.split(';').next().unwrap_or_default())
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
+}
+
+/// The entries of the CDDL array rule `name` in `text`, in order, as each one's member name, if it has one, and its type.
+fn rule_entries(text: &str, name: &str) -> Option<Vec<(Option<String>, String)>> {
+    let rule = rule_text(text, name)?;
+    let inner = rule
+        .split_once('=')?
+        .1
+        .trim()
+        .strip_prefix('[')?
+        .strip_suffix(']')?;
+
+    let mut entries = Vec::new();
+    let mut depth = 0;
+    let mut start = 0;
+    for (i, c) in inner.char_indices() {
+        match c {
+            '[' | '(' | '{' => depth += 1,
+            ']' | ')' | '}' => depth -= 1,
+            ',' if depth == 0 => {
+                entries.push(&inner[start..i]);
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    entries.push(&inner[start..]);
+
+    Some(
+        entries
+            .into_iter()
+            .map(|entry| match entry.split_once(':') {
+                Some((member, ty)) => (Some(member.trim().to_string()), ty.trim().to_string()),
+                None => (None, entry.trim().to_string()),
+            })
+            .collect(),
+    )
+}
+
+/// The fields of the struct `name` in the Rust source `text`, in order, as each one's CBOR index, name and type.
+fn struct_fields(text: &str, name: &str) -> Option<Vec<(usize, String, String)>> {
+    let opening = format!("pub struct {name} {{");
+    let mut lines = text
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| *line != opening);
+    lines.next()?;
+
+    let mut fields = Vec::new();
+    let mut index = None;
+    for line in lines.take_while(|line| *line != "}") {
+        if let Some(rest) = line
+            .strip_prefix("#[n(")
+            .or_else(|| line.strip_prefix("#[b("))
+        {
+            index = rest.split(')').next().and_then(|n| n.parse().ok());
+        } else if let Some((field, ty)) = line
+            .strip_prefix("pub ")
+            .and_then(|rest| rest.split_once(':'))
+        {
+            fields.push((
+                index.take()?,
+                field.trim().to_string(),
+                ty.trim().trim_end_matches(',').to_string(),
+            ));
+        }
+    }
+
+    Some(fields)
+}
+
+/// The upper camel case form of a snake case rule name.
+fn upper_camel(rule: &str) -> String {
+    rule.split('_')
+        .map(|word| {
+            let mut chars = word.chars();
+            chars
+                .next()
+                .map(|first| first.to_ascii_uppercase().to_string() + chars.as_str())
+                .unwrap_or_default()
+        })
+        .collect()
+}
+
+/// Each place where a struct's fields differ by position from a rule's entries, each field named by the prefix and the entry's member name.
+fn field_differences(
+    fields: &[(usize, String, String)],
+    entries: &[(Option<String>, String)],
+    prefix: &str,
+) -> Vec<String> {
+    let mut differences = Vec::new();
+    if fields.len() != entries.len() {
+        differences.push(format!(
+            "{} fields for {} entries",
+            fields.len(),
+            entries.len()
+        ));
+    }
+
+    for (position, entry) in entries.iter().enumerate() {
+        // A bare entry names both the field and its type.
+        let (expected_name, expected_type) = match entry {
+            (Some(member), _) => (format!("{prefix}{member}"), None),
+            (None, rule) => (format!("{prefix}{rule}"), Some(upper_camel(rule))),
+        };
+        let expected = match &expected_type {
+            Some(ty) => format!("{expected_name}: {ty}"),
+            None => expected_name.clone(),
+        };
+        match fields.iter().find(|(index, _, _)| *index == position) {
+            None => differences.push(format!(
+                "no field at index {position}, where the rule has {expected}"
+            )),
+            Some((_, name, ty)) => {
+                if *name != expected_name || expected_type.as_ref().is_some_and(|t| t != ty) {
+                    differences.push(format!(
+                        "index {position} is {name}: {ty}, where the rule has {expected}"
+                    ));
+                }
+            }
+        }
+    }
+
+    differences
+}
+
+#[test]
+fn header_types_name_their_fields_as_the_ledger_rules_do() {
+    let pairs = [
+        ("HeaderBody", MODEL_RS, "header_body", ""),
+        ("HeaderVersionInfo", MODEL_RS, "header_version_info", ""),
+        (
+            "EbReferencesAnnouncement",
+            MODEL_RS,
+            "eb_references_announcement",
+            "",
+        ),
+        // Every Praos era shares this type, and its field names carry the rule name as a prefix.
+        (
+            "OperationalCert",
+            BABBAGE_MODEL_RS,
+            "operational_cert",
+            "operational_cert_",
+        ),
+    ];
+
+    let mut differences = Vec::new();
+    for (ty, source, rule, prefix) in pairs {
+        let Some(entries) = rule_entries(DEFS_CDDL, rule) else {
+            differences.push(format!("defs.cddl defines no array rule {rule}"));
+            continue;
+        };
+        let Some(fields) = struct_fields(source, ty) else {
+            differences.push(format!("no struct {ty} with a CBOR index on each field"));
+            continue;
+        };
+        differences.extend(
+            field_differences(&fields, &entries, prefix)
+                .into_iter()
+                .map(|difference| format!("{ty} against {rule}: {difference}")),
+        );
+    }
+    assert!(differences.is_empty(), "{}", differences.join("\n"));
+
+    // `OperationalCert` read without its prefix differs from the rule.
+    let entries = rule_entries(DEFS_CDDL, "operational_cert").unwrap();
+    let fields = struct_fields(BABBAGE_MODEL_RS, "OperationalCert").unwrap();
+    assert!(!field_differences(&fields, &entries, "").is_empty());
+}
+
+const FIXTURES_MD: &str = include_str!("../../../test_data/dijkstra-fixtures.md");
+
+/// The ledger commit a vendored CDDL file names on its first line.
+fn copied_from(text: &str) -> Option<&str> {
+    text.lines()
+        .next()?
+        .strip_prefix("; Copied from cardano-ledger commit ")?
+        .strip_suffix(',')
+}
+
+/// The ledger commit the fixtures record gives for the Musashi header readings.
+fn musashi_readings_commit() -> Option<&'static str> {
+    let mut section = FIXTURES_MD
+        .lines()
+        .skip_while(|line| *line != "## Musashi headers")
+        .skip(1)
+        .take_while(|line| !line.starts_with("## "));
+    section.find(|line| *line == "### Header readings")?;
+    let row = section.find(|line| line.starts_with("| ledger commit |"))?;
+    row.split('`').nth(1)
+}
+
+#[test]
+fn the_header_body_rule_is_from_the_ledger_the_musashi_readings_were_taken_at() {
+    let readings = musashi_readings_commit()
+        .expect("the fixtures record names the ledger commit of the Musashi header readings");
+
+    assert!(defines_rule(DEFS_CDDL, "header_body"));
+    assert_eq!(
+        copied_from(DEFS_CDDL),
+        Some(readings),
+        "defs.cddl defines header_body at another ledger commit than the Musashi header readings"
+    );
+}
+
+/// Byte strings of the one length `defs.cddl` gives a header field.
+fn bytes_of(len: usize) -> impl Strategy<Value = Bytes> {
+    prop::collection::vec(any::<u8>(), len).prop_map(Bytes::from)
+}
+
+/// Values of `hash32` (`defs.cddl`).
+fn hashes() -> impl Strategy<Value = Hash<32>> {
+    any::<[u8; 32]>().prop_map(Hash::from)
+}
+
+/// Values of `uint .size 8`, the CBOR head boundaries and the maximum beside a uniform draw.
+fn u64s() -> impl Strategy<Value = u64> {
+    prop_oneof![
+        Just(0),
+        Just(1),
+        Just(23),
+        Just(24),
+        Just(u64::from(u32::MAX)),
+        Just(1 << 32),
+        Just(u64::MAX),
+        any::<u64>(),
+    ]
+}
+
+/// Values of `uint .size 4`, the CBOR head boundaries and the maximum beside a uniform draw.
+fn u32s() -> impl Strategy<Value = u32> {
+    prop_oneof![
+        Just(0),
+        Just(1),
+        Just(23),
+        Just(24),
+        Just(u32::MAX),
+        any::<u32>()
+    ]
+}
+
+/// Header bodies, each field within the size or range `defs.cddl` gives it.
+fn header_bodies() -> impl Strategy<Value = HeaderBody> {
+    let vrf_results =
+        (bytes_of(64), bytes_of(80)).prop_map(|(output, proof)| VrfCert(output, proof));
+    let operational_certs = (bytes_of(32), u64s(), u64s(), bytes_of(64)).prop_map(
+        |(hot_vkey, sequence_number, kes_period, sigma)| OperationalCert {
+            operational_cert_hot_vkey: hot_vkey,
+            operational_cert_sequence_number: sequence_number,
+            operational_cert_kes_period: kes_period,
+            operational_cert_sigma: sigma,
+        },
+    );
+    let versions = (u32s(), u32s()).prop_map(
+        |(highest_supported_major_version, self_reported_software_tag)| HeaderVersionInfo {
+            highest_supported_major_version,
+            self_reported_software_tag,
+        },
+    );
+    let eb_references_announcements = prop_oneof![
+        (hashes(), u32s()).prop_map(|(eb_hash, eb_size)| Nullable::Some(
+            EbReferencesAnnouncement { eb_hash, eb_size }
+        )),
+        Just(Nullable::Null),
+    ];
+    (
+        (u64s(), u64s(), prop::option::of(hashes())),
+        (bytes_of(32), bytes_of(32), vrf_results),
+        (u32s().prop_map(u64::from), hashes()),
+        (operational_certs, versions),
+        (any::<bool>(), eb_references_announcements),
+    )
+        .prop_map(
+            |(
+                (block_number, slot, prev_hash),
+                (issuer_vkey, vrf_vkey, vrf_result),
+                (block_body_size, block_body_hash),
+                (operational_cert, header_version_info),
+                (block_body_contains_leios_cert, eb_references_announcement),
+            )| HeaderBody {
+                block_number,
+                slot,
+                prev_hash,
+                issuer_vkey,
+                vrf_vkey,
+                vrf_result,
+                block_body_size,
+                block_body_hash,
+                operational_cert,
+                header_version_info,
+                block_body_contains_leios_cert,
+                eb_references_announcement,
+            },
+        )
+}
+
+/// Headers whose body signature is the `kes_signature` length `defs.cddl` gives.
+fn headers() -> impl Strategy<Value = Header<'static>> {
+    (header_bodies(), bytes_of(448)).prop_map(|(header_body, body_signature)| Header {
+        header_body: header_body.into(),
+        body_signature,
+    })
+}
+
+proptest! {
+    #[test]
+    fn header_round_trips_through_cbor(header in headers()) {
+        let bytes = minicbor::to_vec(&header).unwrap();
+        let decoded: Header = minicbor::decode(&bytes).unwrap();
+        prop_assert_eq!(&*decoded.header_body, &*header.header_body);
+        prop_assert_eq!(&decoded.body_signature, &header.body_signature);
+        prop_assert_eq!(minicbor::to_vec(&decoded).unwrap(), bytes);
+    }
+}
+
 #[test]
 fn conway_header_is_refused_as_dijkstra() {
     let conway = hex::decode(include_str!("../../../test_data/conway1.block")).unwrap();
@@ -953,6 +1500,34 @@ fn a_proposal_keeps_the_dijkstra_parameter_keys() {
         ),
         other => panic!("expected a parameter change action, found {other:?}"),
     }
+}
+
+#[test]
+fn a_parameter_update_re_encodes_every_key_and_each_nil() {
+    let cases = [
+        // Key 38 set to a value, the shape every earlier key has.
+        ("38 set", "a11826d81e820301"),
+        // Keys 49 to 56, with 50 and 54 as tag 30 rationals.
+        (
+            "49 to 56",
+            "a8183118711832d81e8207031833187218341873183518741836d81e8201091837187518381876",
+        ),
+        // Keys 38 and 53 set to nil, which the CDDL admits for those two keys alone.
+        ("38 and 53 nil", "a21826f61835f6"),
+    ];
+
+    let mut lost = Vec::new();
+    for (label, hex_str) in cases {
+        let bytes = hex::decode(hex_str).unwrap();
+        let update: ProtocolParamUpdate = minicbor::decode(&bytes)
+            .unwrap_or_else(|e| panic!("{label}: the update did not decode: {e:?}"));
+        let encoded = hex::encode(minicbor::to_vec(&update).unwrap());
+        if encoded != hex_str {
+            lost.push((label, encoded));
+        }
+    }
+
+    assert_eq!(lost, vec![], "these updates lost a key on re-encode");
 }
 
 /// `pool_params` carries `? bls_key : bls_key/ nil` (`defs.cddl`) between
@@ -1102,6 +1677,33 @@ fn an_empty_guards_array_is_refused() {
     assert!(matches!(decoded, Guards::Credentials(_)));
 }
 
+/// The bytes of a body with one input and no outputs, ending with the given hex keys.
+fn body_ending(top: bool, rest: &str) -> &'static [u8] {
+    let (header, fee) = if top { ("a4", "0200") } else { ("a3", "") };
+    let input = format!("d9010281825820{}00", "03".repeat(32));
+    generated(&format!("{header}00{input}0180{fee}{rest}"))
+}
+
+#[test]
+fn a_guards_set_with_a_key_in_either_body_reads_as_that_key() {
+    let one = format!("0ed9010281581c{}", "06".repeat(28));
+    let top: TransactionBody = decode_all(body_ending(true, &one));
+    assert!(matches!(top.guards, Some(Guards::AddrKeyhashes(_))));
+    let sub: SubTransactionBody = decode_all(body_ending(false, &one));
+    assert!(matches!(sub.guards, Some(Guards::AddrKeyhashes(_))));
+}
+
+#[test]
+fn an_empty_guards_set_in_either_body_is_refused() {
+    for empty in ["d9010280", "80", "9fff"] {
+        let rest = format!("0e{empty}");
+        let top: Result<TransactionBody, _> = minicbor::decode(body_ending(true, &rest));
+        assert!(top.is_err(), "{empty} read as {:?}", top.ok());
+        let sub: Result<SubTransactionBody, _> = minicbor::decode(body_ending(false, &rest));
+        assert!(sub.is_err(), "{empty} read as {:?}", sub.ok());
+    }
+}
+
 /// A type reaching Alonzo's native script from here would refuse a whole
 /// block over a guard clause in a transaction that used the array form.
 #[test]
@@ -1218,6 +1820,14 @@ const HEADER_HASHES: &[(&str, &str)] = &[
         "dijkstra15",
         "0db84efa0259153a240cecacd0f9e52f942d40f96b132ebd0d5b3526e19b3a7b",
     ),
+    (
+        "dijkstra-rc-2026w42-7",
+        "0d88c2182f7b6f1c2796677109d918c430538bf6b4df11c1ebf29a94243a3cd6",
+    ),
+    (
+        "dijkstra-rc-2026w42-11",
+        "f2fccd6e970425d1403101bc6553a4fb6a548a27d465fd29ae4c2ab11992b204",
+    ),
 ];
 
 /// The hash is over the header CBOR span, so it also pins where the body begins.
@@ -1282,7 +1892,7 @@ fn a_block_carrying_both_leios_fields_reads_both() {
         "a BLS12-381 signature is 48 bytes"
     );
 
-    let crate::Nullable::Some(announcement) = &header.header_body.eb_announcement else {
+    let crate::Nullable::Some(announcement) = &header.header_body.eb_references_announcement else {
         panic!("dijkstra8 must carry an endorser block announcement");
     };
     assert_eq!(
@@ -1308,7 +1918,10 @@ fn a_certificate_travels_without_an_announcement() {
 
     assert!(header.header_body.block_body_contains_leios_cert);
     assert!(
-        matches!(header.header_body.eb_announcement, crate::Nullable::Null),
+        matches!(
+            header.header_body.eb_references_announcement,
+            crate::Nullable::Null
+        ),
         "dijkstra9 is the block that certifies without announcing"
     );
 
@@ -1340,7 +1953,9 @@ fn a_certificate_travels_without_an_announcement() {
         crate::Nullable::Null
     ));
     assert!(matches!(
-        header_of("dijkstra11").header_body.eb_announcement,
+        header_of("dijkstra11")
+            .header_body
+            .eb_references_announcement,
         crate::Nullable::Null
     ));
     assert!(
@@ -1350,7 +1965,7 @@ fn a_certificate_travels_without_an_announcement() {
     );
 }
 
-/// `eb_announcement = [eb_hash : hash32, eb_size : uint .size 4]` (`defs.cddl`).
+/// `eb_references_announcement = [eb_hash : hash32, eb_size : uint .size 4]` (`defs.cddl`).
 /// dijkstra15 announces 71103 bytes, past what two bytes hold, so the size is
 /// written as a five byte uint where dijkstra8's 39495 is a three byte one.
 #[test]
@@ -1367,7 +1982,8 @@ fn an_announced_size_reaches_the_five_byte_uint() {
         let block = block_of(name);
         let header = header_of(name);
 
-        let crate::Nullable::Some(announcement) = &header.header_body.eb_announcement else {
+        let crate::Nullable::Some(announcement) = &header.header_body.eb_references_announcement
+        else {
             panic!("{name} must carry an endorser block announcement");
         };
         assert_eq!(announcement.eb_size, size, "{name}: the announced size");
@@ -1542,8 +2158,8 @@ fn a_set_re_encodes_the_arm_it_was_read_from() {
 
     assert_eq!(
         (tagged, bare),
-        (38, 7),
-        "the fixtures carry thirty eight tagged input sets and seven bare ones"
+        (39, 7),
+        "the fixtures carry thirty nine tagged input sets and seven bare ones"
     );
 
     // A type that normalised the arms would satisfy everything above and fail here.
@@ -1699,6 +2315,67 @@ fn an_empty_array_is_not_a_nonempty_set() {
 }
 
 #[test]
+fn a_body_field_typed_nonempty_refuses_an_empty_array() {
+    let top: &[u8] = &[0xa3, 0x00, 0x80, 0x01, 0x80, 0x02, 0x00];
+    let sub: &[u8] = &[0xa2, 0x00, 0x80, 0x01, 0x80];
+    minicbor::decode::<TransactionBody>(top).expect("a body without the field must decode");
+    minicbor::decode::<SubTransactionBody>(sub).expect("a sub body without the field must decode");
+
+    let with_empty = |body: &[u8], key: u8| {
+        let mut bytes = vec![body[0] + 1];
+        bytes.extend_from_slice(&body[1..]);
+        bytes.extend_from_slice(&[key, 0x80]);
+        bytes
+    };
+    for key in [4, 13, 18, 20, 23] {
+        let err = minicbor::decode::<TransactionBody>(&with_empty(top, key))
+            .expect_err("an empty nonempty field must not decode");
+        assert!(
+            err.to_string().contains("a nonempty set"),
+            "body key {key} was refused for some other reason: {err}"
+        );
+    }
+    for key in [4, 18, 20] {
+        let err = minicbor::decode::<SubTransactionBody>(&with_empty(sub, key))
+            .expect_err("an empty nonempty field must not decode");
+        assert!(
+            err.to_string().contains("a nonempty set"),
+            "sub body key {key} was refused for some other reason: {err}"
+        );
+    }
+}
+
+#[test]
+fn an_empty_script_set_in_a_witness_set_is_refused() {
+    let err = minicbor::decode::<WitnessSet>(&[0xa1, 0x06, 0xd9, 0x01, 0x02, 0x80])
+        .expect_err("an empty plutus_v2_script set must not decode");
+    assert!(
+        err.to_string().contains("a nonempty set"),
+        "the empty script set was refused for some other reason: {err}"
+    );
+}
+
+#[test]
+fn an_empty_bootstrap_witness_set_is_refused() {
+    let one = hex::decode(format!(
+        "a102d9010281845820{}5840{}5820{}41a0",
+        "11".repeat(32),
+        "22".repeat(64),
+        "33".repeat(32)
+    ))
+    .unwrap();
+    let witnesses: WitnessSet = decode_all(&one);
+    assert_eq!(witnesses.bootstrap_witness.map(|set| set.len()), Some(1));
+
+    let err = minicbor::decode::<WitnessSet>(&[0xa1, 0x02, 0xd9, 0x01, 0x02, 0x80])
+        .expect_err("an empty bootstrap witness set must not decode");
+    assert!(
+        err.to_string().contains("a nonempty set"),
+        "the empty bootstrap witness set was refused for some other reason: {err}"
+    );
+}
+
+#[test]
 fn cost_models_keeps_a_key_the_named_fields_do_not_cover() {
     // a2                      map of two keys
     //   00  82 01 02          key 0, the PlutusV1 model [1, 2]
@@ -1772,6 +2449,50 @@ fn the_legal_account_balance_interval_forms_still_read() {
     let decoded: AccountBalanceIntervals =
         minicbor::decode(&indefinite_in_a_map).expect("a map of indefinite intervals must decode");
     assert_eq!(decoded.len(), 2);
+}
+
+/// The bytes of a map form output with an address and a coin, ending with the given hex field.
+fn output_ending_in(field: &str) -> Vec<u8> {
+    hex::decode(format!("a300581d61{}0100{field}", "11".repeat(28))).unwrap()
+}
+
+#[test]
+fn a_script_reference_in_tag_24_bytes_in_chunks_reads_as_the_joined_chunks() {
+    let bytes = output_ending_in("03d8185f42820043820180ff");
+    let TransactionOutput::PostAlonzo(output) = decode_all(&bytes) else {
+        panic!("the output is a map");
+    };
+    let Some(CborWrap(ScriptRef::NativeScript(script))) = &output.script_ref else {
+        panic!("the output holds a native script reference");
+    };
+    assert_eq!(**script, NativeScript::ScriptAll(vec![]));
+    assert_eq!(script.raw_cbor(), [0x82, 0x01, 0x80]);
+}
+
+#[test]
+fn an_inline_datum_in_tag_24_bytes_in_chunks_reads_as_the_joined_chunks() {
+    let bytes = output_ending_in("028201d8185f41184118ff");
+    let TransactionOutput::PostAlonzo(output) = decode_all(&bytes) else {
+        panic!("the output is a map");
+    };
+    let Some(DatumOption::Data(CborWrap(data))) = output.datum_option.as_deref() else {
+        panic!("the output holds an inline datum");
+    };
+    assert_eq!(data.raw_cbor(), [0x18, 0x18]);
+}
+
+#[test]
+fn values_ending_in_an_absent_value_reencode_as_the_ledger_wrote_them() {
+    use super::TransactionBody;
+
+    for hex in [
+        include_str!("../../../test_data/dijkstra-generated/body-certificates-ending-in-null.hex"),
+        include_str!("../../../test_data/dijkstra-generated/body-governance-ending-in-null.hex"),
+    ] {
+        let bytes = hex::decode(hex).unwrap();
+        let body: TransactionBody = minicbor::decode(&bytes).unwrap();
+        assert_eq!(hex::encode(minicbor::to_vec(&body).unwrap()), hex);
+    }
 }
 
 #[test]
@@ -1865,4 +2586,466 @@ fn a_certificate_is_read_to_the_end_of_its_array() {
     // A required field is not read from past the end of the array.
     let short = hex::decode(format!("82 82 07{credential} 00").replace(' ', "")).unwrap();
     assert!(minicbor::decode::<Vec<Certificate>>(&short).is_err());
+}
+
+/// The bytes of one vector from `test_data/dijkstra-generated`.
+fn generated(hex: &str) -> &'static [u8] {
+    Box::leak(hex::decode(hex).unwrap().into_boxed_slice())
+}
+
+/// Whether a rational number equals `numerator / denominator` as a ratio.
+fn same_ratio(found: &RationalNumber, numerator: u64, denominator: u64) -> bool {
+    found.numerator as u128 * denominator as u128 == found.denominator as u128 * numerator as u128
+}
+
+#[test]
+fn a_generated_parameter_update_keeps_the_keys_after_an_indefinite_rational() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/ppu-rational-indefinite.hex"
+    ));
+    let update: ProtocolParamUpdate = decode_all(bytes);
+
+    assert_eq!(update.minfee_a, Some(0x30417a8beab11095));
+    assert_eq!(update.minfee_b, Some(0x93d15ea0c1acc926));
+    assert_eq!(update.max_block_body_size, Some(0x327f8f25));
+    assert_eq!(update.max_transaction_size, Some(0x7f16cbc8));
+    assert_eq!(update.max_block_header_size, Some(0x4a9f));
+    assert_eq!(update.key_deposit, Some(0xd78ece0e55ae6876));
+    assert_eq!(update.pool_deposit, Some(0xf20ce478efceddf0));
+    assert_eq!(update.maximum_epoch, Some(0x13adde3c));
+    assert_eq!(update.desired_number_of_stake_pools, Some(0x890a));
+    assert!(same_ratio(
+        update.pool_pledge_influence.as_ref().unwrap(),
+        0x6e24f5aeed36f7f5,
+        0xd81f3b4fc11e15ae
+    ));
+    assert!(same_ratio(
+        update.expansion_rate.as_ref().unwrap(),
+        251,
+        832
+    ));
+    assert!(same_ratio(
+        update.treasury_growth_rate.as_ref().unwrap(),
+        0x555555555555540a,
+        0x555555555555543d
+    ));
+    assert_eq!(update.ada_per_utxo_byte, Some(0xe242b5b210626137));
+}
+
+#[test]
+fn a_generated_relay_in_an_indefinite_array_reads_to_its_break() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/relay-indefinite.hex"
+    ));
+    let relay: Relay = decode_all(bytes);
+
+    assert_eq!(
+        relay,
+        Relay::MultiHostName("\u{241a}\u{3bdc1}\u{d0}".to_string())
+    );
+}
+
+#[test]
+fn a_generated_certificate_in_an_indefinite_array_reads_to_its_break() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/body-certificate-indefinite.hex"
+    ));
+    let body: TransactionBody = decode_all(bytes);
+
+    let certificates: Vec<_> = body.certificates.unwrap().to_vec();
+    assert_eq!(
+        certificates,
+        vec![Certificate::UpdateDRepCert(
+            StakeCredential::ScriptHash(
+                "931c0e475a84cfe718b21f9ae8224c5077671633d9f8cacff61e009b"
+                    .parse()
+                    .unwrap()
+            ),
+            None
+        )]
+    );
+}
+
+#[test]
+fn a_generated_value_in_an_indefinite_array_reads_to_its_break() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/body-value-indefinite.hex"
+    ));
+    let body: TransactionBody = decode_all(bytes);
+
+    let [TransactionOutput::Legacy(output)] = &body.outputs[..] else {
+        panic!("the body holds one array form output");
+    };
+    let crate::alonzo::Value::Multiasset(coin, assets) = &output.amount else {
+        panic!("the output value is a coin and assets");
+    };
+    assert_eq!(*coin, 18052182784416840275);
+    let policy: crate::PolicyId = "a05a12f1f644247a57a10eec17c3f9752b30f44fbe49736dbc92c083"
+        .parse()
+        .unwrap();
+    let names: Vec<_> = assets[&policy].iter().collect();
+    assert_eq!(names.len(), 1);
+    assert!(names[0].0.is_empty());
+    assert_eq!(*names[0].1, 5424943601111550909);
+}
+
+#[test]
+fn a_generated_transaction_in_an_indefinite_array_reads_to_its_break() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/tx-indefinite.hex"
+    ));
+    let tx: MempoolTransaction = decode_all(bytes);
+
+    assert!(tx.is_valid_supplied);
+    assert_eq!(tx.transaction_body.fee, 10309690930332875869);
+    let [TransactionOutput::Legacy(output)] = &tx.transaction_body.outputs[..] else {
+        panic!("the body holds one array form output");
+    };
+    let coin = match &output.amount {
+        crate::alonzo::Value::Coin(coin) | crate::alonzo::Value::Multiasset(coin, _) => *coin,
+    };
+    assert_eq!(coin, 13818883891935063992);
+    assert_eq!(
+        tx.transaction_witness_set
+            .vkeywitness
+            .as_ref()
+            .map(|w| w.len()),
+        Some(2)
+    );
+    assert_eq!(
+        tx.transaction_witness_set
+            .plutus_v1_script
+            .as_ref()
+            .map(|s| s.len()),
+        Some(1)
+    );
+    assert!(matches!(tx.auxiliary_data, crate::Nullable::Null));
+}
+
+#[test]
+fn a_generated_constructor_102_in_an_indefinite_array_hashes_as_the_ledger_does() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/wits-constr-102-indefinite.hex"
+    ));
+    let witnesses: WitnessSet = decode_all(bytes);
+
+    let datums = witnesses.plutus_data.unwrap();
+    let hashes: Vec<String> = datums
+        .iter()
+        .map(|datum| Hasher::<256>::hash(datum.raw_cbor()).to_string())
+        .collect();
+    assert_eq!(
+        hashes,
+        [
+            "f929da3fb67b303d9fd90a2fce58316023844d6b1f5d49fb399480f0f8e2f73e",
+            "ee155ace9c40292074cb6aff8c9ccdd273c81648ff1149ef36bcea6ebb8a3e25",
+        ]
+    );
+    let PlutusData::Constr(constr) = &*datums[0] else {
+        panic!("the first datum is a constructor");
+    };
+    assert_eq!(constr.constr_index(), 1000);
+    assert!(constr.fields.is_empty());
+}
+
+#[test]
+fn a_generated_hard_fork_version_in_an_indefinite_array_decodes() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/proposal-hard-fork-indefinite-version.hex"
+    ));
+    let body: TransactionBody = decode_all(bytes);
+
+    let proposals: Vec<_> = body.proposal_procedures.unwrap().to_vec();
+    assert_eq!(proposals.len(), 1);
+    assert_eq!(proposals[0].deposit, 15225768051747963167);
+    assert_eq!(
+        proposals[0].gov_action,
+        GovAction::HardForkInitiation(None, (3, 2317795968))
+    );
+}
+
+/// Provenance for this fixture is in `test_data/dijkstra-generated.md`.
+const VERSION_INFO_BLOCK: &str =
+    include_str!("../../../test_data/dijkstra-generated/block-header-version-info.hex");
+
+/// The version info of the generated block's header, as hex.
+const VERSION_INFO: &str = "821a3be658c11aeb03cba5";
+
+fn generated_header_hex() -> String {
+    let block = hex::decode(VERSION_INFO_BLOCK.trim()).unwrap();
+    let mut d = minicbor::Decoder::new(&block);
+    d.array().unwrap();
+    let start = d.position();
+    d.skip().unwrap();
+    hex::encode(&block[start..d.position()])
+}
+
+#[test]
+fn a_version_info_in_an_indefinite_array_reads_to_its_break() {
+    let header = generated_header_hex();
+    let bytes = hex::decode(header.replace(VERSION_INFO, "9f1a3be658c11aeb03cba5ff")).unwrap();
+    let mut d = minicbor::Decoder::new(&bytes);
+    let header: Header = d.decode().expect("an indefinite version info must decode");
+    assert_eq!(d.position(), bytes.len());
+    let info = &header.header_body.header_version_info;
+    assert_eq!(info.highest_supported_major_version, 1004951745);
+    assert_eq!(info.self_reported_software_tag, 3942894501);
+}
+
+#[test]
+fn a_version_info_field_past_four_bytes_is_refused() {
+    let header = generated_header_hex();
+    assert_eq!(header.matches(VERSION_INFO).count(), 1);
+    let at = header.find(VERSION_INFO).unwrap() / 2;
+
+    let widest = hex::decode(header.replace(VERSION_INFO, "821affffffff1affffffff")).unwrap();
+    minicbor::decode::<Header>(&widest).expect("both fields at u32::MAX must decode");
+
+    for (field, info, position) in [
+        (
+            "highest_supported_major_version",
+            "821b00000001000000001aeb03cba5",
+            at + 1,
+        ),
+        (
+            "self_reported_software_tag",
+            "821a3be658c11b0000000100000000",
+            at + 6,
+        ),
+    ] {
+        let mutated = hex::decode(header.replace(VERSION_INFO, info)).unwrap();
+        let err =
+            minicbor::decode::<Header>(&mutated).expect_err("a field of 2^32 must not decode");
+        assert_eq!(
+            err.position(),
+            Some(position),
+            "{field} was refused somewhere else: {err}"
+        );
+    }
+}
+
+const HASH: &str = "581c11111111111111111111111111111111111111111111111111111111";
+const HASH32: &str = "58201111111111111111111111111111111111111111111111111111111111111111";
+const REWARD: &str = "581de111111111111111111111111111111111111111111111111111111111";
+
+#[test]
+fn a_gov_action_reads_either_length_form() {
+    let id = format!("82{HASH32}00");
+    let credential = format!("8200{HASH}");
+    assert_reads_either_length_form::<GovAction>(&[
+        format!("8400{id}a10001{HASH}"),
+        format!("8301{id}820a00"),
+        format!("8302a1{REWARD}01{HASH}"),
+        format!("8203{id}"),
+        format!("8504{id}81{credential}a1{credential}01d81e820102"),
+        format!("8305{id}828260{HASH32}{HASH}"),
+        "8106".to_string(),
+    ]);
+}
+
+#[test]
+fn a_script_reference_reads_either_length_form() {
+    assert_reads_either_length_form::<ScriptRef>(&[
+        format!("82008200{HASH}"),
+        "82014100".to_string(),
+        "82024100".to_string(),
+        "82034100".to_string(),
+        "82044100".to_string(),
+    ]);
+}
+
+#[test]
+fn a_native_script_reads_either_length_form() {
+    let script = format!("8200{HASH}");
+    assert_reads_either_length_form::<NativeScript>(&[
+        script.clone(),
+        format!("820181{script}"),
+        "820280".to_string(),
+        "83030180".to_string(),
+        "820401".to_string(),
+        "820501".to_string(),
+        format!("82068201{HASH}"),
+    ]);
+}
+
+#[test]
+fn a_generated_credential_in_an_indefinite_array_decodes() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/body-credential-indefinite.hex"
+    ));
+    let body: TransactionBody = decode_all(bytes);
+
+    assert_eq!(
+        body.certificates.unwrap().to_vec(),
+        vec![Certificate::StakeDelegation(
+            StakeCredential::ScriptHash(
+                "17ab434af5e4d2fcc4815897879f52d2068af2dc2630974ac0333a2b"
+                    .parse()
+                    .unwrap()
+            ),
+            "bc7069ba4ab9909c4b1517f3bd9ccbb45b075569c163820971dbe63e"
+                .parse()
+                .unwrap(),
+        )]
+    );
+}
+
+#[test]
+fn generated_dreps_in_indefinite_arrays_decode() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/body-drep-indefinite.hex"
+    ));
+    let body: TransactionBody = decode_all(bytes);
+
+    assert_eq!(
+        body.certificates.unwrap().to_vec(),
+        vec![
+            Certificate::VoteRegDeleg(
+                StakeCredential::AddrKeyhash(
+                    "098118293e4e9f9862dd7a9e876d00ca97e3b98ead92b6a2e7c30dc9"
+                        .parse()
+                        .unwrap()
+                ),
+                DRep::NoConfidence,
+                0x97a8a827c45150b1
+            ),
+            Certificate::VoteRegDeleg(
+                StakeCredential::AddrKeyhash(
+                    "b8f80a08bf5b6bad733522cd91768136b5aad289bff7a51d7d620508"
+                        .parse()
+                        .unwrap()
+                ),
+                DRep::Abstain,
+                0x41a4ecaab467a454
+            ),
+        ]
+    );
+}
+
+#[test]
+fn generated_datum_options_in_indefinite_arrays_decode() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/body-datum-option-indefinite.hex"
+    ));
+    let body: TransactionBody = decode_all(bytes);
+
+    let [
+        TransactionOutput::PostAlonzo(hashed),
+        TransactionOutput::PostAlonzo(inline),
+    ] = &body.outputs[..]
+    else {
+        panic!("the body holds two map form outputs");
+    };
+    assert!(matches!(
+        hashed.datum_option.as_deref(),
+        Some(DatumOption::Hash(hash))
+            if hash.to_string() == "f76479ff10b1f158e4b6c98049836b3bd0abe3fcceab1a5d646fdaa8f0d312fb"
+    ));
+    assert!(matches!(
+        inline.datum_option.as_deref(),
+        Some(DatumOption::Data(CborWrap(data))) if data.raw_cbor() == [0x80]
+    ));
+}
+
+#[test]
+fn a_generated_gov_action_in_an_indefinite_array_decodes() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/body-gov-action-indefinite.hex"
+    ));
+    let body: TransactionBody = decode_all(bytes);
+
+    let proposals: Vec<_> = body.proposal_procedures.unwrap().to_vec();
+    assert_eq!(proposals.len(), 1);
+    assert_eq!(proposals[0].deposit, 0x3092f0c34ad35adb);
+    let account =
+        hex::decode("f100020200000101010201000101010000010100000001010201000101").unwrap();
+    assert_eq!(
+        proposals[0].gov_action,
+        GovAction::TreasuryWithdrawals([(account.into(), 0xa1d446b07e0bbe31)].into(), None)
+    );
+}
+
+#[test]
+fn a_generated_voter_in_an_indefinite_array_decodes() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/body-voter-indefinite.hex"
+    ));
+    let body: TransactionBody = decode_all(bytes);
+
+    let voters: Vec<_> = body.voting_procedures.unwrap().into_keys().collect();
+    assert_eq!(
+        voters,
+        vec![Voter::ConstitutionalCommitteeKey(
+            "7ff244d677b8920e733c5117a58478eb164d06298ca4bde583ac1e76"
+                .parse()
+                .unwrap()
+        )]
+    );
+}
+
+#[test]
+fn a_generated_guard_credential_in_an_indefinite_array_decodes() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/body-guard-credential-indefinite.hex"
+    ));
+    let body: TransactionBody = decode_all(bytes);
+
+    let Some(Guards::Credentials(credentials)) = body.guards else {
+        panic!("the body holds credential guards");
+    };
+    assert_eq!(
+        credentials.to_vec(),
+        vec![StakeCredential::AddrKeyhash(
+            "b7fa435c83b33b9504b0aa55247460636800452cd4ed29cedd431dfe"
+                .parse()
+                .unwrap()
+        )]
+    );
+}
+
+#[test]
+fn a_generated_script_reference_in_an_indefinite_array_decodes() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/body-script-ref-indefinite.hex"
+    ));
+    let body: TransactionBody = decode_all(bytes);
+
+    let [TransactionOutput::PostAlonzo(output)] = &body.outputs[..] else {
+        panic!("the body holds one map form output");
+    };
+    let Some(CborWrap(ScriptRef::NativeScript(script))) = &output.script_ref else {
+        panic!("the output holds a native script reference");
+    };
+    assert_eq!(**script, NativeScript::InvalidHereafter(0x73e96a1328c7873b));
+}
+
+#[test]
+fn generated_native_scripts_in_indefinite_arrays_decode() {
+    let bytes = generated(include_str!(
+        "../../../test_data/dijkstra-generated/wits-native-scripts-indefinite.hex"
+    ));
+    let witnesses: WitnessSet = decode_all(bytes);
+
+    let scripts: Vec<NativeScript> = witnesses
+        .native_script
+        .unwrap()
+        .to_vec()
+        .into_iter()
+        .map(KeepRaw::unwrap)
+        .collect();
+    assert_eq!(
+        scripts,
+        vec![
+            NativeScript::InvalidHereafter(0x73e96a1328c7873b),
+            NativeScript::ScriptAny(vec![
+                NativeScript::InvalidHereafter(0x7b16eeee03a344c6),
+                NativeScript::InvalidBefore(0xdc760102a6a9e550),
+            ]),
+            NativeScript::ScriptRequireGuard(StakeCredential::ScriptHash(
+                "35315820fb38df0f2034fa91fed7a4199d1d4b2d1b0d2a165345e349"
+                    .parse()
+                    .unwrap()
+            )),
+        ]
+    );
 }
