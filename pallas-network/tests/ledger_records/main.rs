@@ -299,6 +299,17 @@ fn leaf_data(v: Option<&Json>) -> Result<Data, String> {
     cbor::data(&raw).map_err(|e| format!("leaf {}: {e}", hex::encode(&raw)))
 }
 
+/// The CDDL form of a record's credential, its arm and hash.
+fn credential_data(v: Option<&Json>) -> Result<Data, String> {
+    let v = v.ok_or("no credential")?;
+    let arm = match text(v, "tag")? {
+        "key" => 0,
+        "script" => 1,
+        other => return Err(format!("{other:?} is no credential")),
+    };
+    Ok(Data::List(vec![uint(arm), leaf_data(v.get("hash"))?]))
+}
+
 /// The text of field `name` of a record object.
 fn text<'a>(v: &'a Json, name: &str) -> Result<&'a str, String> {
     v.get(name)
@@ -405,7 +416,7 @@ fn tagged_native(v: &Json) -> Result<Data, String> {
         "m_of" => vec![uint(3), Data::Int(decimal(text(v, "m")?)?), scripts()?],
         "start" => vec![uint(4), leaf_data(v.get("slot"))?],
         "expire" => vec![uint(5), leaf_data(v.get("slot"))?],
-        "guard" => vec![uint(6), leaf_data(v.get("cred"))?],
+        "guard" => vec![uint(6), credential_data(v.get("cred"))?],
         other => return Err(format!("{other:?} is no native script")),
     };
     Ok(Data::List(parts))
