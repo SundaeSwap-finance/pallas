@@ -350,9 +350,17 @@ jobs:
             pallas-validate
           base: ${{ needs.api-baseline.outputs.rev }}
 
+  reference-writer:
+    name: Reference writer
+    uses: ./.github/workflows/reference-writer.yml
+    permissions:
+      contents: read
+      packages: write
+
   ci-passed:
     if: always()
     needs:
+      - reference-writer
       - fmt
       - clippy
       - docs
