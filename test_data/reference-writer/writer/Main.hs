@@ -170,7 +170,7 @@ data Kind
 
 ruleOf :: Kind -> T.Text
 ruleOf = \case
-  KTx -> "mempool_transaction"
+  KTx -> "block_transaction"
   KBody -> "transaction_body"
   KWits -> "transaction_witness_set"
   KPpu -> "protocol_param_update"
