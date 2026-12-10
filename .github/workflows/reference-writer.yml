@@ -1,12 +1,7 @@
 name: Reference writer
 
 on:
-  push:
-    paths:
-      - test_data/reference-writer/**
-      - test_data/ledger-records/**
-      - test_data/musashi-*.block
-      - .github/workflows/reference-writer.yml
+  workflow_call:
   workflow_dispatch:
     inputs:
       ledger:
