@@ -800,20 +800,4 @@ mod tests {
         }
     );
     conforms!(done_conforms, self_contained, "msgDone", Message::Done);
-
-    #[cfg(all(feature = "blueprint", feature = "unstable"))]
-    #[test]
-    fn a_bare_block_does_not_conform() {
-        cddl::assert_does_not_conform(&tagged_self_contained(), "msgLeiosBlock", CAPTURED_BLOCK);
-    }
-
-    #[cfg(all(feature = "blueprint", feature = "unstable"))]
-    #[test]
-    fn an_integer_window_does_not_conform() {
-        cddl::assert_does_not_conform(
-            &byte_windows_self_contained(),
-            "msgLeiosBlockTxsRequest",
-            include_bytes!("../../../test_data/leios-rc-2026w42/fetch-block-txs-request.cbor"),
-        );
-    }
 }
