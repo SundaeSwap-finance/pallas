@@ -198,8 +198,9 @@ Where to start for common jobs:
 - `pallas-network/unstable` also adds the `queries_v16::dijkstra` module for Dijkstra UTxO replies.
 - `pallas-network2/unstable` proposes node-to-node version 16, which the Leios mini-protocols need,
   and adds `VersionData::peras_support`, so a `VersionData` struct literal needs that field. It
-  writes a LeiosFetch endorser block in tag 24 and reads one with or without the tag. It adds
-  `InitiatorEvent::PeerDisconnected` and `DisconnectReason`, and makes `InitiatorEvent`
+  writes a LeiosFetch endorser block in tag 24 and reads one with or without the tag. It writes
+  each LeiosFetch bitmap window as an eight byte string and reads one as bytes or an integer. It
+  adds `InitiatorEvent::PeerDisconnected` and `DisconnectReason`, and makes `InitiatorEvent`
   non-exhaustive, so a match over it needs a wildcard arm.
 - `pallas/unstable` turns on all seven, and also the umbrella's `hardano` feature. It turns on
   `pallas-network2/unstable` only with the `network2` feature.
