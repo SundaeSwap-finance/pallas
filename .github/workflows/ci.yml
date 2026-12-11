@@ -127,7 +127,7 @@ jobs:
         uses: ./.github/actions/sized-tests
         with:
           size: small
-          args: -p pallas-primitives --features unstable,blueprint
+          args: -p pallas-primitives -p pallas-network2 --features unstable,blueprint
       - name: Test unstable validate feature
         uses: ./.github/actions/sized-tests
         with:
