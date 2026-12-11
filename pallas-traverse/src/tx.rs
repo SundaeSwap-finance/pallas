@@ -21,6 +21,24 @@ use crate::{
 #[cfg(feature = "unstable")]
 use crate::TopLevelFacts;
 
+#[cfg(feature = "unstable")]
+impl<'b> TopLevelFacts<'b> {
+    fn of(top: &dijkstra::Tx<'b>) -> Self {
+        Self {
+            success: match top.form {
+                dijkstra::TxForm::Block { success } => success,
+                dijkstra::TxForm::Mempool => true,
+            },
+            plutus_data: top
+                .transaction_witness_set
+                .plutus_data
+                .iter()
+                .flat_map(|x| x.iter().cloned())
+                .collect(),
+        }
+    }
+}
+
 impl<'b> MultiEraTx<'b> {
     pub fn from_byron(tx: &'b byron::TxPayload<'b>) -> Self {
         Self::Byron(Box::new(Cow::Borrowed(tx)))
@@ -45,20 +63,10 @@ impl<'b> MultiEraTx<'b> {
 
     #[cfg(feature = "unstable")]
     pub fn from_dijkstra_sub(tx: &'b dijkstra::SubTransaction<'b>, top: &dijkstra::Tx<'b>) -> Self {
-        let top = TopLevelFacts {
-            success: match top.form {
-                dijkstra::TxForm::Block { success } => success,
-                dijkstra::TxForm::Mempool => true,
-            },
-            plutus_data: top
-                .transaction_witness_set
-                .plutus_data
-                .iter()
-                .flat_map(|x| x.iter().cloned())
-                .collect(),
-        };
-
-        Self::DijkstraSub(Box::new(Cow::Borrowed(tx)), Box::new(top))
+        Self::DijkstraSub(
+            Box::new(Cow::Borrowed(tx)),
+            Box::new(TopLevelFacts::of(top)),
+        )
     }
 
     pub fn encode(&self) -> Vec<u8> {
@@ -1134,14 +1142,19 @@ impl<'b> MultiEraTx<'b> {
     /// of its own. Empty for every era before Dijkstra, none of which has the
     /// field, and empty for a sub transaction, whose own body has no key 23.
     #[cfg(feature = "unstable")]
-    pub fn sub_transactions(&self) -> Vec<MultiEraTx<'_>> {
+    pub fn sub_transactions(&self) -> Vec<MultiEraTx<'b>> {
         match self {
             MultiEraTx::Dijkstra(x) => x
                 .transaction_body
                 .sub_transactions
                 .iter()
                 .flat_map(|subs| subs.iter())
-                .map(|sub| MultiEraTx::from_dijkstra_sub(sub, x))
+                .map(|sub| {
+                    MultiEraTx::DijkstraSub(
+                        Box::new(Cow::Owned(sub.clone())),
+                        Box::new(TopLevelFacts::of(x)),
+                    )
+                })
                 .collect(),
             // The rule admits no nesting, so a sub transaction carries none.
             MultiEraTx::DijkstraSub(..) => vec![],
@@ -1404,6 +1417,26 @@ mod tests {
             None,
             "a sub transaction body has no key 27, so the sub transaction reports none"
         );
+    }
+
+    #[test]
+    fn sub_transactions_outlive_the_transaction_that_lists_them() {
+        let sub = testing::sub_body_with_account_fields(&[0xe2; 29], 12);
+        let cbor = testing::dijkstra_block_tx(
+            &testing::body_with_account_fields(&[0xe1; 29], 7, &[&sub]),
+            &testing::empty_witness_set(),
+            None,
+            true,
+        );
+        let top: dijkstra::Tx = minicbor::decode(&cbor).unwrap();
+        let owned = MultiEraTx::decode_for_era(Era::Dijkstra, &cbor)
+            .unwrap()
+            .sub_transactions();
+        let borrowed = MultiEraTx::from_dijkstra(&top).sub_transactions();
+
+        let hashes = |subs: &[MultiEraTx]| subs.iter().map(|x| x.hash()).collect::<Vec<_>>();
+        assert_eq!(owned.len(), 1);
+        assert_eq!(hashes(&owned), hashes(&borrowed));
     }
 
     #[test]
