@@ -16,14 +16,11 @@ const PROTOCOL_V15: u64 = 15;
 const PROTOCOL_V16: u64 = 16;
 
 const PEER_SHARING_DISABLED: u8 = 0;
-#[cfg(feature = "unstable")]
-const PERAS_UNSUPPORTED: bool = false;
 
 /// Minimum N2N protocol version that carries the Leios overlay. The Haskell node
 /// runs the leios-notify / leios-fetch mini-protocols only on connections that
 /// negotiated version 16 or higher; version 15 is mainline's SRV support and has
 /// no Leios mini-protocols, so opening them on a v15 connection gets it reset.
-/// From version 16 the version data carries a Peras support flag.
 pub const LEIOS_MIN_VERSION: u64 = PROTOCOL_V16;
 
 impl VersionTable {
@@ -146,8 +143,7 @@ impl VersionTable {
                     true,
                     Some(PEER_SHARING_DISABLED),
                     Some(query),
-                )
-                .with_peras_support(PERAS_UNSUPPORTED),
+                ),
             ),
         ]
         .into_iter()
@@ -217,8 +213,7 @@ impl VersionTable {
                     true,
                     Some(PEER_SHARING_DISABLED),
                     Some(query),
-                )
-                .with_peras_support(PERAS_UNSUPPORTED),
+                ),
             ),
         ]
         .into_iter()
@@ -252,8 +247,7 @@ impl VersionTable {
                     true,
                     Some(PEER_SHARING_DISABLED),
                     Some(query),
-                )
-                .with_peras_support(PERAS_UNSUPPORTED),
+                ),
             ),
         ]
         .into_iter()
@@ -275,7 +269,7 @@ pub struct VersionData {
     /// Whether this is a query-only connection (available from protocol v11+).
     pub query: Option<bool>,
     /// Whether the node runs the Peras mini-protocols (required from protocol
-    /// v16, rejected by the Haskell node below it).
+    /// v17, rejected by the Haskell node below it).
     #[cfg(feature = "unstable")]
     pub peras_support: Option<bool>,
 }
@@ -284,7 +278,7 @@ impl VersionData {
     /// Creates new version data with the given parameters.
     ///
     /// Peras support is left unset (`None`), which is the shape of every version
-    /// below v16. Use `VersionData::with_peras_support` to set it for v16+.
+    /// below v17. Use `VersionData::with_peras_support` to set it from v17.
     pub fn new(
         network_magic: u64,
         initiator_only_diffusion_mode: bool,
@@ -301,7 +295,7 @@ impl VersionData {
         }
     }
 
-    /// Sets the Peras support flag, required from protocol v16 (encoded only
+    /// Sets the Peras support flag, required from protocol v17 (encoded only
     /// when `peer_sharing` and `query` are also set).
     #[cfg(feature = "unstable")]
     pub fn with_peras_support(mut self, peras_support: bool) -> Self {
@@ -380,5 +374,36 @@ impl<'b> Decode<'b, ()> for VersionData {
             #[cfg(feature = "unstable")]
             peras_support,
         })
+    }
+}
+
+#[cfg(all(test, feature = "unstable"))]
+mod tests {
+    use super::*;
+    use crate::protocol::handshake::Message;
+    use pallas_codec::minicbor;
+
+    const ACCEPTED_PROPOSAL: &[u8] =
+        include_bytes!("../../../../test_data/leios-rc-2026w49/handshake-propose.cbor");
+
+    #[test]
+    fn a_v11_proposal_is_the_one_a_leios_relay_accepted() {
+        let proposal = Message::Propose(VersionTable::v11_and_above_with_query(164, false));
+        assert_eq!(minicbor::to_vec(proposal).unwrap(), ACCEPTED_PROPOSAL);
+    }
+
+    #[test]
+    fn every_table_writes_v16_data_as_the_relay_accepted_it() {
+        let v16_data = &ACCEPTED_PROPOSAL[ACCEPTED_PROPOSAL.len() - 6..];
+        for table in [
+            VersionTable::v7_and_above_with_query(164, false),
+            VersionTable::v11_and_above_with_query(164, false),
+            VersionTable::v15_and_above_with_query(164, false),
+        ] {
+            assert_eq!(
+                minicbor::to_vec(&table.values[&PROTOCOL_V16]).unwrap(),
+                v16_data
+            );
+        }
     }
 }
