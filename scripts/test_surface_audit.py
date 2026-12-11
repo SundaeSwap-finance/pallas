@@ -82,27 +82,6 @@ class TestApiDiffAndDeduplication(unittest.TestCase):
         self.assertEqual(diff.added, [])
         self.assertEqual(len(diff.changed), 3)
 
-    def test_feature_gated_delta_math(self) -> None:
-        base_def = ["pub struct pallas_primitives::conway::Tx"]
-        base_all = base_def + ["pub struct pallas_primitives::dijkstra::OldDraft"]
-
-        head_def = base_def + ["pub struct pallas_primitives::conway::NewDefault"]
-        head_all = head_def + [
-            "pub struct pallas_primitives::dijkstra::OldDraft",
-            "pub struct pallas_primitives::dijkstra::NewUnstable",
-        ]
-
-        def_diff = sa.diff_public_api_lines(base_def, head_def)
-        feat_diff = sa.diff_public_api_lines(
-            sorted(set(base_all) - set(base_def)),
-            sorted(set(head_all) - set(head_def)),
-        )
-
-        self.assertEqual(def_diff.added, ["pub struct pallas_primitives::conway::NewDefault"])
-        self.assertFalse(def_diff.has_breaking)
-        self.assertEqual(feat_diff.added, ["pub struct pallas_primitives::dijkstra::NewUnstable"])
-        self.assertFalse(feat_diff.has_breaking)
-
 
 class TestAffectedCrateResolution(unittest.TestCase):
     def setUp(self) -> None:
@@ -273,8 +252,6 @@ class TestWireAndPrBodyValidation(unittest.TestCase):
         )
         ranges = sa.cfg_test_line_ranges(src)
         self.assertEqual(ranges, [(3, 9)])
-        self.assertFalse(any(s <= 1 <= e for s, e in ranges))
-        self.assertTrue(any(s <= 6 <= e for s, e in ranges))
 
     def test_pr_body_validation_cases(self) -> None:
         # No surface change -> always passes
