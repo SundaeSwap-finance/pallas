@@ -2035,8 +2035,8 @@ mod tests {
         ("aux_plutus_v1_scripts", |tx| {
             let _ = tx.aux_plutus_v1_scripts();
         }),
-        ("multi_era_aux_native_scripts", |tx| {
-            let _ = tx.multi_era_aux_native_scripts();
+        ("multi_era_aux_native_scripts_with_bytes", |tx| {
+            let _ = tx.multi_era_aux_native_scripts_with_bytes();
         }),
         ("vkey_witnesses", |tx| {
             let _ = tx.vkey_witnesses();
