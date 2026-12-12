@@ -1281,7 +1281,7 @@ pub struct ProtocolParamUpdate {
     pub ref_inputs_cost_per_datum_byte: Option<Coin>,
 }
 
-crate::map_record::decode_map_record!(ProtocolParamUpdate,
+pallas_codec::decode_map_record!(ProtocolParamUpdate,
     0 => minfee_a,
     1 => minfee_b,
     2 => max_block_body_size,
@@ -1639,7 +1639,7 @@ pub struct SubTransactionBody<'a> {
     pub account_balance_intervals: Option<AccountBalanceIntervals>,
 }
 
-crate::map_record::decode_map_record!(SubTransactionBody<'a>,
+pallas_codec::decode_map_record!(SubTransactionBody<'a>,
     0 => inputs,
     1 => outputs,
     3 => ttl,
@@ -1758,7 +1758,7 @@ pub struct TransactionBody<'a> {
     pub starting_account_balance_intervals: Option<StartingAccountBalanceIntervals>,
 }
 
-crate::map_record::decode_map_record!(TransactionBody<'a>,
+pallas_codec::decode_map_record!(TransactionBody<'a>,
     0 => inputs,
     1 => outputs,
     2 => fee,
@@ -1803,7 +1803,7 @@ pub struct PostAlonzoTransactionOutput<'b> {
     pub script_ref: Option<CborWrap<ScriptRef<'b>>>,
 }
 
-crate::map_record::decode_map_record!(PostAlonzoTransactionOutput<'b>,
+pallas_codec::decode_map_record!(PostAlonzoTransactionOutput<'b>,
     0 => address,
     1 => value,
     2 => datum_option,
@@ -1940,7 +1940,7 @@ pub struct WitnessSet<'b> {
     pub plutus_v4_script: Option<NonEmptySet<PlutusScript<4>>>,
 }
 
-crate::map_record::decode_map_record!(WitnessSet<'b>,
+pallas_codec::decode_map_record!(WitnessSet<'b>,
     0 => vkeywitness,
     1 => native_script,
     2 => bootstrap_witness,
@@ -1976,7 +1976,7 @@ pub struct PostAlonzoAuxiliaryData {
     pub plutus_v4_scripts: Option<Vec<PlutusScript<4>>>,
 }
 
-crate::map_record::decode_map_record!(PostAlonzoAuxiliaryData, tag 259,
+pallas_codec::decode_map_record!(PostAlonzoAuxiliaryData, tag 259,
     0 => metadata,
     1 => native_scripts,
     2 => plutus_v1_scripts,
