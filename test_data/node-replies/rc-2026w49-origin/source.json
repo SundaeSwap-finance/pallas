@@ -1,0 +1,7 @@
+{
+  "era": 7,
+  "node": "cardano-node 11.3.0.164 git rev 2d43d1c55d653dcdea665f638d24bc5a5349391a",
+  "image": "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet@sha256:40f490ff4620b437f104ec26690720bcb636883ffcbcb1a305e6e3ceb90f1be4",
+  "config": "https://book.play.dev.cardano.org/environments-pre/leios/ with TestDijkstraHardForkAtEpoch 0 added to config.json, run with no network",
+  "written": "2026-12-12, at Origin"
+}
