@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 
+from .contracts import detect_wire_findings, diff_cargo_manifests
 from .git_workspace import (
     checkout_worktrees,
     compute_affected_crates,
@@ -50,7 +51,10 @@ def run_audit(
     touched_files = git_touched_files(repo_root, merge_base, head_sha, working_tree=working_tree)
     base_crates = load_workspace_crates(repo_root, merge_base)
     head_crates = load_workspace_crates(repo_root, head_manifest_rev)
-    audited_crates = compute_affected_crates(touched_files, base_crates, head_crates, direct_only=direct_only)
+
+    cargo_findings = diff_cargo_manifests(repo_root, merge_base, head_manifest_rev, touched_files, base_crates, head_crates)
+    wire_findings = detect_wire_findings(repo_root, merge_base, head_sha, touched_files, working_tree=working_tree)
+    audited_crates = compute_affected_crates(touched_files, base_crates, head_crates, cargo_findings, direct_only=direct_only)
 
     stable_def: dict[str, ApiDiff] = {}
     stable_feat: dict[str, ApiDiff] = {}
@@ -97,18 +101,20 @@ def run_audit(
         stable_feature_api=stable_feat,
         experimental_default_api=exp_def,
         experimental_feature_api=exp_feat,
+        wire_findings=wire_findings,
+        cargo_findings=cargo_findings,
     )
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="surface-audit",
-        description="Audit public Rust API surface changes for Pallas.",
+        description="Audit public Rust API, wire/CBOR, and Cargo contract surface changes for Pallas.",
     )
     parser.add_argument("--base", help="Base git ref/SHA to diff via merge-base (default: upstream/main, origin/main, or main).")
     parser.add_argument("--head", default="HEAD", help="Head git ref/SHA to audit (default: HEAD).")
     parser.add_argument("--working-tree", action="store_true", help="Include uncommitted working tree edits.")
-    parser.add_argument("--no-rustdoc", action="store_true", help="Skip cargo-public-api (fast crate-scoping check only).")
+    parser.add_argument("--no-rustdoc", action="store_true", help="Skip cargo-public-api (fast wire + Cargo check only).")
     parser.add_argument("--direct-only", action="store_true", help="Audit only directly touched crates (skip reverse-dependencies).")
     parser.add_argument("--toolchain", help="Rust nightly toolchain for cargo-public-api (e.g. nightly-2026-05-25).")
     parser.add_argument(

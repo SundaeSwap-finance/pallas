@@ -110,38 +110,148 @@ class TestAffectedCrateResolution(unittest.TestCase):
             "CHANGELOG.md",
         ]
         self.assertEqual(
-            sa.compute_affected_crates(touched, self.crates, self.crates),
+            sa.compute_affected_crates(touched, self.crates, self.crates, []),
             [],
         )
 
     def test_reverse_dependency_expansion(self) -> None:
         touched = ["pallas-primitives/src/conway/model.rs"]
         self.assertEqual(
-            sa.compute_affected_crates(touched, self.crates, self.crates),
+            sa.compute_affected_crates(touched, self.crates, self.crates, []),
             ["pallas-primitives", "pallas-traverse"],
         )
         self.assertEqual(
-            sa.compute_affected_crates(touched, self.crates, self.crates, direct_only=True),
+            sa.compute_affected_crates(touched, self.crates, self.crates, [], direct_only=True),
             ["pallas-primitives"],
         )
         # Direct edit to umbrella `pallas` still audits `pallas`.
         self.assertEqual(
-            sa.compute_affected_crates(["pallas/src/lib.rs"], self.crates, self.crates),
+            sa.compute_affected_crates(["pallas/src/lib.rs"], self.crates, self.crates, []),
             ["pallas"],
         )
 
     def test_isolated_crate_does_not_expand(self) -> None:
         touched = ["pallas-math/src/lib.rs"]
         self.assertEqual(
-            sa.compute_affected_crates(touched, self.crates, self.crates),
+            sa.compute_affected_crates(touched, self.crates, self.crates, []),
             ["pallas-math"],
         )
 
-    def test_root_cargo_change_triggers_all_published_crates(self) -> None:
+    def test_root_cargo_release_bump_does_not_trigger_all_crates(self) -> None:
         self.assertEqual(
-            sa.compute_affected_crates(["Cargo.toml"], self.crates, self.crates),
+            sa.compute_affected_crates(["Cargo.toml"], self.crates, self.crates, []),
+            [],
+        )
+        # Dev-dependency-only crate Cargo.toml change (no cargo_findings) triggers 0 crates.
+        self.assertEqual(
+            sa.compute_affected_crates(["pallas-codec/Cargo.toml"], self.crates, self.crates, []),
+            [],
+        )
+        findings = [sa.CargoFinding("Cargo.toml", "workspace-rust-version", "`1.88` -> `1.97`")]
+        self.assertEqual(
+            sa.compute_affected_crates(["Cargo.toml"], self.crates, self.crates, findings),
             ["pallas", "pallas-codec", "pallas-math", "pallas-primitives", "pallas-traverse"],
         )
+
+
+class TestCargoContractDiff(unittest.TestCase):
+    def test_pure_release_version_bump_is_filtered_out(self) -> None:
+        old_root = {
+            "workspace": {
+                "members": ["pallas-codec", "pallas-primitives"],
+                "package": {"version": "1.5.1", "rust-version": "1.88", "edition": "2024"},
+                "dependencies": {
+                    "hex": "0.4.3",
+                    "pallas-codec": {"version": "=1.5.1", "path": "pallas-codec"},
+                },
+            }
+        }
+        new_root = {
+            "workspace": {
+                "members": ["pallas-codec", "pallas-primitives"],
+                "package": {"version": "1.5.2", "rust-version": "1.88", "edition": "2024"},
+                "dependencies": {
+                    "hex": "0.4.3",
+                    "pallas-codec": {"version": "=1.5.2", "path": "pallas-codec"},
+                },
+            }
+        }
+        self.assertEqual(sa.diff_root_manifest(old_root, new_root, "1.5.1", "1.5.2"), [])
+
+    def test_root_and_crate_contract_changes_detected(self) -> None:
+        old_root = {
+            "workspace": {
+                "members": ["pallas-codec"],
+                "package": {"version": "1.5.1", "rust-version": "1.88", "edition": "2024"},
+                "dependencies": {"hex": "0.4.3"},
+            }
+        }
+        new_root = {
+            "workspace": {
+                "members": ["pallas-codec", "pallas-new"],
+                "package": {"version": "1.5.1", "rust-version": "1.97", "edition": "2024"},
+                "dependencies": {"hex": "0.4.4"},
+            },
+            "patch": {"crates-io": {"minicbor": {"git": "https://example.com/minicbor"}}},
+        }
+        root_findings = sa.diff_root_manifest(old_root, new_root, "1.5.1", "1.5.1")
+        kinds = {f.kind for f in root_findings}
+        self.assertIn("workspace-member-added", kinds)
+        self.assertIn("workspace-rust-version", kinds)
+        self.assertIn("workspace-dependency-changed", kinds)
+        self.assertIn("patch.crates-io-added", kinds)
+
+        old_crate = {
+            "package": {"name": "pallas-validate", "publish": True},
+            "features": {"phase2": ["amaru-uplc"]},
+            "dependencies": {"pallas-codec": {"workspace": True}},
+            "dev-dependencies": {"hex": "0.4.3"},
+        }
+        new_crate = {
+            "package": {"name": "pallas-validate", "publish": True},
+            "features": {"phase2": ["amaru-uplc"], "unstable": ["dep:blst"]},
+            "dependencies": {"pallas-codec": {"workspace": True}, "blst": {"version": "0.3", "optional": True}},
+            # dev-dependencies change should be ignored
+            "dev-dependencies": {"hex": "0.4.3", "proptest": "1.7"},
+        }
+        crate_findings = sa.diff_crate_manifest("pallas-validate/Cargo.toml", old_crate, new_crate, "1.5.1", "1.5.1")
+        crate_kinds = {f.kind for f in crate_findings}
+        self.assertEqual(crate_kinds, {"feature-added", "dependencies-added"})
+
+
+class TestWireDetection(unittest.TestCase):
+    def test_wire_path_matching(self) -> None:
+        self.assertEqual(sa.match_wire_category("pallas-primitives/src/conway/model.rs"), "primitives-wire")
+        self.assertEqual(
+            sa.match_wire_category("pallas-primitives/src/dijkstra/model.rs"),
+            "primitives-wire (unstable/dijkstra)",
+        )
+        self.assertEqual(
+            sa.match_wire_category("pallas-network2/src/protocol/leiosfetch.rs"),
+            "miniprotocol-wire (network2/experimental)",
+        )
+        self.assertEqual(
+            sa.match_wire_category("pallas-network/src/miniprotocols/chainsync/codec.rs"),
+            "miniprotocol-wire (network)",
+        )
+        self.assertIsNone(sa.match_wire_category("pallas-primitives/src/dijkstra/tests.rs"))
+        self.assertIsNone(sa.match_wire_category("pallas-primitives/tests/stable_codec.rs"))
+        self.assertIsNone(sa.match_wire_category("pallas-validate/src/phase1/conway.rs"))
+
+    def test_cfg_test_line_ranges_excludes_inline_unit_tests(self) -> None:
+        src = (
+            "pub struct Foo { pub x: u64 }\n"
+            "\n"
+            "#[cfg(test)]\n"
+            "mod tests {\n"
+            "    #[test]\n"
+            "    fn it_works() {\n"
+            "        assert_eq!(1, 1);\n"
+            "    }\n"
+            "}\n"
+        )
+        ranges = sa.cfg_test_line_ranges(src)
+        self.assertEqual(ranges, [(3, 9)])
 
 
 class TestTruncationAndLabels(unittest.TestCase):
@@ -177,12 +287,16 @@ class TestTruncationAndLabels(unittest.TestCase):
             stable_feature_api={},
             experimental_default_api={},
             experimental_feature_api={},
+            wire_findings=[],
+            cargo_findings=[],
         )
         self.assertEqual(empty_report.recommended_labels(), ["surface:internal-only"])
 
         empty_report.stable_default_api["pallas-math"] = sa.ApiDiff(removed=["pub fn pallas_math::x()"])
         empty_report.stable_feature_api["pallas-primitives"] = sa.ApiDiff(added=["pub struct pallas_primitives::dijkstra::X"])
         empty_report.experimental_default_api["pallas-network2"] = sa.ApiDiff(added=["pub struct pallas_network2::Y"])
+        empty_report.wire_findings.append(sa.WireFinding("pallas-codec/src/utils.rs", "cbor-flat-codec", ["cbor-codec-or-tags"], 5, 1))
+        empty_report.cargo_findings.append(sa.CargoFinding("pallas/Cargo.toml", "feature-added", "`foo`"))
         self.assertEqual(
             empty_report.recommended_labels(),
             [
@@ -190,6 +304,8 @@ class TestTruncationAndLabels(unittest.TestCase):
                 "surface:default-api",
                 "surface:unstable-api",
                 "surface:experimental-api",
+                "surface:wire",
+                "surface:cargo",
             ],
         )
 
@@ -215,12 +331,12 @@ class TestGitIntegrationAndExitCodes(unittest.TestCase):
         )
         return proc.stdout.strip()
 
-    def test_merge_base_isolation_and_exit_codes(self) -> None:
+    def test_merge_base_comment_filtering_and_exit_codes(self) -> None:
         with tempfile.TemporaryDirectory(prefix="surface-audit-git-test-") as tmp:
             repo = Path(tmp)
             self._git(repo, "init", "-b", "main")
             (repo / "Cargo.toml").write_text(
-                '[workspace]\nmembers = ["pallas-primitives", "pallas-math"]\n'
+                '[workspace]\nmembers = ["pallas-primitives"]\n'
                 '[workspace.package]\nversion = "1.5.1"\nrust-version = "1.88"\n',
                 encoding="utf-8",
             )
@@ -233,40 +349,67 @@ class TestGitIntegrationAndExitCodes(unittest.TestCase):
             )
             (repo / "pallas-primitives" / "src" / "lib.rs").write_text("pub mod conway;\n", encoding="utf-8")
             (prim_src / "model.rs").write_text("pub struct Tx { pub x: u64 }\n", encoding="utf-8")
-
-            math_src = repo / "pallas-math" / "src"
-            math_src.mkdir(parents=True)
-            (repo / "pallas-math" / "Cargo.toml").write_text(
-                '[package]\nname = "pallas-math"\nversion.workspace = true\n',
-                encoding="utf-8",
-            )
-            (math_src / "lib.rs").write_text("pub fn add(a: u64, b: u64) -> u64 { a + b }\n", encoding="utf-8")
             self._git(repo, "add", ".")
             self._git(repo, "commit", "-m", "initial")
 
             # Create feature branch from initial commit.
-            self._git(repo, "checkout", "-b", "feat/primitives-edit")
+            self._git(repo, "checkout", "-b", "feat/wire-touch")
 
-            # Advance `main` with an unrelated edit in pallas-math (must NOT pollute our PR diff!).
+            # Advance `main` with an unrelated Cargo MSRV bump (must NOT pollute our PR diff!).
             self._git(repo, "checkout", "main")
-            (math_src / "lib.rs").write_text("pub fn add(a: u64, b: u64) -> u64 { a + b }\npub fn sub(a: u64, b: u64) -> u64 { a - b }\n", encoding="utf-8")
-            self._git(repo, "commit", "-am", "advance main pallas-math")
+            (repo / "Cargo.toml").write_text(
+                '[workspace]\nmembers = ["pallas-primitives"]\n'
+                '[workspace.package]\nversion = "1.5.1"\nrust-version = "1.97"\n',
+                encoding="utf-8",
+            )
+            self._git(repo, "commit", "-am", "advance main msrv")
 
-            # Back on feature branch: edit pallas-primitives.
-            self._git(repo, "checkout", "feat/primitives-edit")
-            (prim_src / "model.rs").write_text("pub struct Tx { pub x: u64, pub y: u64 }\n", encoding="utf-8")
-            self._git(repo, "commit", "-am", "edit primitives")
+            # Back on feature branch: first make a comment-only edit in model.rs -> should NOT flag wire!
+            self._git(repo, "checkout", "feat/wire-touch")
+            (prim_src / "model.rs").write_text("// doc comment only\npub struct Tx { pub x: u64 }\n", encoding="utf-8")
+            self._git(repo, "commit", "-am", "docs only")
+
+            report_docs = sa.run_audit(
+                repo_root=repo,
+                base_ref="main",
+                head_ref="HEAD",
+                working_tree=False,
+                no_rustdoc=True,
+                direct_only=False,
+                toolchain=None,
+                experimental_crates=sa.DEFAULT_EXPERIMENTAL_CRATES,
+                target_dir=None,
+            )
+            # Crucially: main's rust-version bump is NOT in merge-base..HEAD, and comment-only edit is NOT wire!
+            self.assertEqual(report_docs.cargo_findings, [])
+            self.assertEqual(report_docs.wire_findings, [])
+            self.assertFalse(report_docs.has_any_surface_change)
+
+            # Now make a real CBOR tag change in model.rs.
+            (prim_src / "model.rs").write_text(
+                "// doc comment only\n#[cbor(map)]\npub struct Tx { #[n(0)] pub x: u64 }\n",
+                encoding="utf-8",
+            )
+            self._git(repo, "commit", "-am", "add cbor attr")
 
             json_out = repo / "report.json"
             old_cwd = Path.cwd()
             try:
                 os.chdir(repo)
-                rc = sa.main(["--base", "main", "--no-rustdoc", "--json-out", str(json_out), "--quiet"])
+                rc = sa.main(
+                    [
+                        "--base",
+                        "main",
+                        "--no-rustdoc",
+                        "--json-out",
+                        str(json_out),
+                        "--quiet",
+                    ]
+                )
                 self.assertEqual(rc, sa.EXIT_OK)
                 data = json.loads(json_out.read_text(encoding="utf-8"))
-                # Crucially: main's pallas-math edit is NOT in merge-base..HEAD.
-                self.assertEqual(data["audited_crates"], ["pallas-primitives"])
-                self.assertEqual(data["summary"]["recommended_labels"], ["surface:internal-only"])
+                self.assertTrue(data["summary"]["wire_changed"])
+                self.assertFalse(data["summary"]["cargo_changed"])
 
                 # Tool error (invalid base ref) -> exit 2.
                 rc_err = sa.main(["--base", "refs/heads/does-not-exist", "--no-rustdoc", "--quiet"])
