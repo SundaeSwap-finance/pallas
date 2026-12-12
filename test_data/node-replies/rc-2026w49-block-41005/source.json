@@ -1,0 +1,8 @@
+{
+  "era": 7,
+  "node": "cardano-node 11.3.0.164 git rev 2d43d1c55d653dcdea665f638d24bc5a5349391a",
+  "image": "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet@sha256:40f490ff4620b437f104ec26690720bcb636883ffcbcb1a305e6e3ceb90f1be4",
+  "config": "https://book.play.dev.cardano.org/environments-pre/leios/, restored from the leios2-rel-b-1 snapshot of 2026-12-12T21:00Z",
+  "written": "2026-12-12T22:00:57Z, at slot 856852 and block 41005",
+  "cut": "GetUTxOWhole.cbor keeps 9 of the reply's 143470 outputs, the smallest output of each shape, with each output's bytes as the node wrote them and a new map, byte string and reply array around them"
+}
