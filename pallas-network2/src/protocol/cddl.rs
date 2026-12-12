@@ -60,8 +60,8 @@ pub(crate) fn preprocess(schema: &str) -> String {
 }
 
 /// Validates `cbor` against rule `rule` of `schema`, panicking with the rule name
-/// on any mismatch. Also checks the message is exactly one CBOR item, as the
-/// reader expects.
+/// on any mismatch. The single touch point for the `cddl` crate's API. Also
+/// checks the message is exactly one CBOR item, as the reader expects.
 #[cfg(feature = "blueprint")]
 pub(crate) fn assert_conforms(schema: &str, rule: &str, cbor: &[u8]) {
     let mut scanner = pallas_codec::scan::Scanner::default();
