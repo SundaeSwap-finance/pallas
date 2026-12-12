@@ -308,45 +308,12 @@ impl<C> Encode<C> for TransactionOutput {
     }
 }
 
-impl<'b, C> Decode<'b, C> for PostAlonsoTransactionOutput {
-    fn decode(d: &mut Decoder<'b>, ctx: &mut C) -> Result<Self, decode::Error> {
-        let len = d.map()?;
-        let mut read = 0;
-        let mut address = None;
-        let mut amount = None;
-        let mut inline_datum = None;
-        let mut script_ref = None;
-
-        while match len {
-            Some(len) => read < len,
-            None => d.datatype()? != Type::Break,
-        } {
-            match d.i64()? {
-                0 => address = Some(d.decode_with(ctx)?),
-                1 => amount = Some(d.decode_with(ctx)?),
-                2 => inline_datum = Some(d.decode_with(ctx)?),
-                3 => script_ref = Some(d.decode_with(ctx)?),
-                key => {
-                    return Err(decode::Error::message(format!(
-                        "unknown key for transaction output: {key}"
-                    )));
-                }
-            }
-            read += 1;
-        }
-
-        if len.is_none() {
-            d.skip()?;
-        }
-
-        Ok(Self {
-            address: address.ok_or_else(|| decode::Error::missing_value(0))?,
-            amount: amount.ok_or_else(|| decode::Error::missing_value(1))?,
-            inline_datum,
-            script_ref,
-        })
-    }
-}
+pallas_codec::decode_map_record!(PostAlonsoTransactionOutput,
+    0 => address,
+    1 => amount,
+    2 => inline_datum,
+    3 => script_ref,
+);
 
 impl<'b, C> Decode<'b, C> for ScriptRef {
     fn decode(d: &mut Decoder<'b>, ctx: &mut C) -> Result<Self, decode::Error> {
@@ -481,7 +448,7 @@ mod tests {
         let error = refusal(&reply(&format!("a3{}{COIN}0400", address())));
 
         assert!(
-            error.contains("unknown key for transaction output: 4"),
+            error.contains("unknown key 4 in PostAlonsoTransactionOutput"),
             "{error}"
         );
     }
