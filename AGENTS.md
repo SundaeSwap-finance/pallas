@@ -195,7 +195,9 @@ Where to start for common jobs:
   `TxValidationError::DijkstraTxValidationError` and the `localtxsubmission::dijkstra` module.
   Without it, a Dijkstra rejection fails to decode.
 - `pallas-hardano/unstable` renders those rejections in the submit-api JSON.
-- `pallas-network/unstable` also adds the `queries_v16::dijkstra` module for Dijkstra UTxO replies.
+- `pallas-network/unstable` also adds the `queries_v16::dijkstra` module for Dijkstra UTxO replies
+  and the protocol parameters reply, `ProtocolParam` with all 54 entries, read by
+  `get_current_pparams`.
 - `pallas-network2/unstable` adds `InitiatorEvent::PeerDisconnected` and `DisconnectReason`, and
   makes `InitiatorEvent` non-exhaustive, so a match over it needs a wildcard arm. It proposes
   node-to-node version 16, which the Leios mini-protocols need, with four-field version data. It
