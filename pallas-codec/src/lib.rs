@@ -60,6 +60,8 @@ pub mod flat;
 /// Shared re-export of `minicbor` across all Pallas crates.
 pub use minicbor;
 
+mod map_record;
+
 /// Find where a CBOR item ends without decoding it.
 pub mod scan;
 
