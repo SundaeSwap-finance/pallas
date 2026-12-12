@@ -1,6 +1,7 @@
 //! Decoding of structs written as a map from integer keys to fields.
 
 /// Implements `Decode` for a struct from a table of each field's key, refusing a key the table lacks.
+#[macro_export]
 macro_rules! decode_map_record {
     (@field $d:ident, $ctx:ident) => {
         $d.decode_with($ctx)?
@@ -12,15 +13,15 @@ macro_rules! decode_map_record {
         $name:ident $(<$lt:lifetime>)? $(, tag $tag:literal)?,
         $( $key:literal => $field:ident $(: $by:path)? ),+ $(,)?
     ) => {
-        impl<'bytes $(: $lt, $lt)?, Ctx> pallas_codec::minicbor::Decode<'bytes, Ctx>
+        impl<'bytes $(: $lt, $lt)?, Ctx> $crate::minicbor::Decode<'bytes, Ctx>
             for $name $(<$lt>)?
         {
             #[deny(unreachable_patterns)]
             fn decode(
-                d: &mut pallas_codec::minicbor::Decoder<'bytes>,
+                d: &mut $crate::minicbor::Decoder<'bytes>,
                 ctx: &mut Ctx,
-            ) -> Result<$name $(<$lt>)?, pallas_codec::minicbor::decode::Error> {
-                use pallas_codec::minicbor::{data::Type, decode::Error, Decode};
+            ) -> Result<$name $(<$lt>)?, $crate::minicbor::decode::Error> {
+                use $crate::minicbor::{data::Type, decode::Error, Decode};
 
                 $(
                     let tag_at = d.position();
@@ -48,7 +49,7 @@ macro_rules! decode_map_record {
                     }
                     let key_at = d.position();
                     match d.i64()? {
-                        $( $key => $field = Some($crate::map_record::decode_map_record!(@field d, ctx $(, $by)?)), )+
+                        $( $key => $field = Some($crate::decode_map_record!(@field d, ctx $(, $by)?)), )+
                         key => {
                             return Err(Error::message(format!(
                                 "unknown key {key} in {}",
@@ -76,5 +77,3 @@ macro_rules! decode_map_record {
         }
     };
 }
-
-pub(crate) use decode_map_record;
