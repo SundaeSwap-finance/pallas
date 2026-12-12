@@ -13,15 +13,5 @@ pallas-codec.workspace = true
 pallas-network.workspace = true
 tokio = { version = "1", features = ["rt", "time"] }
 
-# The types the probe reads Dijkstra replies as need the unstable feature of
-# pallas-network.
-[features]
-unstable = ["pallas-network/unstable"]
-
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "time", "macros", "test-util"] }
-
-[[bin]]
-name = "node-query-replies"
-path = "src/main.rs"
-required-features = ["unstable"]
