@@ -11,8 +11,7 @@ use pallas_codec::minicbor::{self, Decode, Encode};
 use pallas_codec::utils::CborWrap;
 use pallas_network::miniprotocols::Point;
 use pallas_network::miniprotocols::localstate::queries_v16::{
-    BlockQuery, ChainBlockNumber, DijkstraProtocolParam, Era, HardForkQuery, LedgerQuery, Request,
-    dijkstra,
+    BlockQuery, ChainBlockNumber, Era, HardForkQuery, LedgerQuery, Request, dijkstra,
 };
 use tokio::time::Instant;
 
@@ -77,7 +76,7 @@ impl Query {
             Query::ChainPoint => "Point",
             Query::ChainBlockNo => "ChainBlockNumber",
             Query::EpochNo => "(u32,)",
-            Query::CurrentPParams => "(CborWrap<DijkstraProtocolParam>,)",
+            Query::CurrentPParams => "(CborWrap<dijkstra::ProtocolParam>,)",
             Query::UTxOWhole => "(CborWrap<dijkstra::UTxOWhole>,)",
         }
     }
@@ -89,7 +88,7 @@ impl Query {
             Query::ChainPoint => verdict::<Point>(reply),
             Query::ChainBlockNo => verdict::<ChainBlockNumber>(reply),
             Query::EpochNo => verdict::<(u32,)>(reply),
-            Query::CurrentPParams => verdict::<(CborWrap<DijkstraProtocolParam>,)>(reply),
+            Query::CurrentPParams => verdict::<(CborWrap<dijkstra::ProtocolParam>,)>(reply),
             Query::UTxOWhole => verdict::<(CborWrap<dijkstra::UTxOWhole>,)>(reply),
         }
     }
