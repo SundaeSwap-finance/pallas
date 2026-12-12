@@ -122,7 +122,7 @@ jobs:
         uses: ./.github/actions/sized-tests
         with:
           size: small
-          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano -p u5c-chain-oracle --features unstable
+          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano -p u5c-chain-oracle -p node-query-replies --features unstable
       - name: Test unstable blueprint feature
         uses: ./.github/actions/sized-tests
         with:
@@ -188,7 +188,7 @@ jobs:
         uses: ./.github/actions/sized-tests
         with:
           size: medium
-          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano -p u5c-chain-oracle --features unstable
+          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano -p u5c-chain-oracle -p node-query-replies --features unstable
       - name: Test unstable validate feature
         uses: ./.github/actions/sized-tests
         with:
@@ -228,7 +228,7 @@ jobs:
         uses: ./.github/actions/sized-tests
         with:
           size: large
-          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano -p u5c-chain-oracle --features unstable
+          args: -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network2 -p pallas-network -p pallas-hardano -p u5c-chain-oracle -p node-query-replies --features unstable
 
   features:
     name: Features (${{ matrix.flags }})
@@ -357,9 +357,42 @@ jobs:
       contents: read
       packages: write
 
+  # The deploy of a Musashi node downloads this binary by the commit it was
+  # built from and runs it against the node's socket.
+  node-query-replies:
+    name: Node query replies probe
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Add the static Linux target to the toolchain rust-toolchain.toml selects
+        run: rustup target add x86_64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ hashFiles('Cargo.toml') }}
+      - name: Build
+        run: cargo build --release --target x86_64-unknown-linux-musl -p node-query-replies --features unstable
+      - name: Check the commit the binary prints
+        shell: bash
+        run: |
+          status=0
+          out=$(target/x86_64-unknown-linux-musl/release/node-query-replies 2>&1) || status=$?
+          printed=${out%%$'\n'*}
+          if [[ $printed != "node-query-replies built from pallas $GITHUB_SHA" || $status != 2 ]]; then
+            echo "::error::with no arguments the binary exits $status and prints '$out', not the commit $GITHUB_SHA and exit 2"
+            exit 1
+          fi
+          echo "$printed"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: node-query-replies
+          path: target/x86_64-unknown-linux-musl/release/node-query-replies
+          if-no-files-found: error
+
   ci-passed:
     if: always()
     needs:
+      - node-query-replies
       - reference-writer
       - fmt
       - clippy
