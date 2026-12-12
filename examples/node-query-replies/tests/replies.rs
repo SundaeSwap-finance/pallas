@@ -100,21 +100,14 @@ fn reports_a_decoder_panic_as_refused() {
     assert!(error.contains("a decoder that panics"), "{error}");
 }
 
-/// The verdict the live check gives the week 49 parameters, which pallas reads
-/// as 46 fields while the node sends 54.
 #[test]
-fn refuses_the_week_49_protocol_parameters_by_their_field_count() {
-    let found = Query::CurrentPParams.judge(&get_cbor_reply(PPARAMS_W49));
-    let Verdict::Refused(error) = &found else {
-        panic!("expected a refusal, found {found:?}");
-    };
-    assert!(
-        error.contains("expected 46") && error.contains("54"),
-        "{error}"
-    );
+fn reads_week_49_protocol_parameters_back_to_the_same_bytes() {
+    let reply = get_cbor_reply(PPARAMS_W49);
+    let found = Query::CurrentPParams.judge(&reply);
+
+    assert_eq!(found, Verdict::Same { len: reply.len() });
     let printed = line(Query::CurrentPParams, &found);
-    assert!(printed.starts_with("FAIL GetCurrentPParams "), "{printed}");
-    assert!(printed.contains("found an array of 54"), "{printed}");
+    assert!(printed.starts_with("PASS GetCurrentPParams "), "{printed}");
 }
 
 #[test]
