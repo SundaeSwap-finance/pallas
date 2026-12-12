@@ -150,7 +150,7 @@ mod tests {
     }
 
     /// Puts the peer state into a handshake accepted at `version`, with the
-    /// version data pallas proposes for it (shape depends on the version).
+    /// version data pallas proposes for it.
     fn accept_version(state: &mut InitiatorState, version: u64) {
         let data = handshake::n2n::VersionTable::v15_and_above(MAINNET_MAGIC)
             .values
@@ -256,14 +256,11 @@ mod tests {
         let pid = PeerId::test(1);
         let mut outbound = OutboundQueue::new();
 
-        let version_data =
-            handshake::n2n::VersionData::new(MAINNET_MAGIC, false, Some(1), Some(false));
-
         let mut state = InitiatorState::new();
         state.connection = ConnectionState::Initialized;
         state.handshake = handshake::State::Done(handshake::DoneState::Accepted(
             handshake::n2n::LEIOS_MIN_VERSION,
-            version_data,
+            handshake::n2n::VersionData::new(MAINNET_MAGIC, false, Some(1), Some(false)),
         ));
         state.leios_fetch = lf::State::AwaitingBlock(Point::Origin);
         b.enqueue(pid.clone(), FetchRequest::Block(Point::Origin));

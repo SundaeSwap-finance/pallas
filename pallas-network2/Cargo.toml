@@ -34,9 +34,6 @@ cddl = { version = "=0.10.6", optional = true }
 emulation = ["tokio", "rand"]
 default = ["emulation"]
 blueprint = ["dep:cddl"]
-# Propose N2N v16 (Leios mini-protocols) with four-field version data, and read
-# the five-field version data of v17 (Peras support flag). v16 is past the
-# node's latest released version.
 unstable = []
 
 [dev-dependencies]

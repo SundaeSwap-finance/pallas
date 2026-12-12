@@ -88,7 +88,7 @@ mod tests {
     }
 
     /// Puts the peer state into a handshake accepted at `version`, with the
-    /// version data pallas proposes for it (shape depends on the version).
+    /// version data pallas proposes for it.
     fn accept_version(state: &mut InitiatorState, version: u64) {
         let data = handshake::n2n::VersionTable::v15_and_above(MAINNET_MAGIC)
             .values

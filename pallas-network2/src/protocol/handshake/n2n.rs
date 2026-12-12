@@ -268,17 +268,10 @@ pub struct VersionData {
     pub peer_sharing: Option<u8>,
     /// Whether this is a query-only connection (available from protocol v11+).
     pub query: Option<bool>,
-    /// Whether the node runs the Peras mini-protocols (required from protocol
-    /// v17, rejected by the Haskell node below it).
-    #[cfg(feature = "unstable")]
-    pub peras_support: Option<bool>,
 }
 
 impl VersionData {
     /// Creates new version data with the given parameters.
-    ///
-    /// Peras support is left unset (`None`), which is the shape of every version
-    /// below v17. Use `VersionData::with_peras_support` to set it from v17.
     pub fn new(
         network_magic: u64,
         initiator_only_diffusion_mode: bool,
@@ -290,17 +283,7 @@ impl VersionData {
             initiator_only_diffusion_mode,
             peer_sharing,
             query,
-            #[cfg(feature = "unstable")]
-            peras_support: None,
         }
-    }
-
-    /// Sets the Peras support flag, required from protocol v17 (encoded only
-    /// when `peer_sharing` and `query` are also set).
-    #[cfg(feature = "unstable")]
-    pub fn with_peras_support(mut self, peras_support: bool) -> Self {
-        self.peras_support = Some(peras_support);
-        self
     }
 }
 
@@ -310,22 +293,8 @@ impl Encode<()> for VersionData {
         e: &mut Encoder<W>,
         _ctx: &mut (),
     ) -> Result<(), encode::Error<W::Error>> {
-        #[cfg(feature = "unstable")]
-        let peras_support = self.peras_support;
-        #[cfg(not(feature = "unstable"))]
-        let peras_support: Option<bool> = None;
-
-        match (self.peer_sharing, self.query, peras_support) {
-            #[cfg(feature = "unstable")]
-            (Some(peer_sharing), Some(query), Some(peras_support)) => {
-                e.array(5)?
-                    .u64(self.network_magic)?
-                    .bool(self.initiator_only_diffusion_mode)?
-                    .u8(peer_sharing)?
-                    .bool(query)?
-                    .bool(peras_support)?;
-            }
-            (Some(peer_sharing), Some(query), None) => {
+        match (self.peer_sharing, self.query) {
+            (Some(peer_sharing), Some(query)) => {
                 e.array(4)?
                     .u64(self.network_magic)?
                     .bool(self.initiator_only_diffusion_mode)?
@@ -350,19 +319,10 @@ impl<'b> Decode<'b, ()> for VersionData {
         let initiator_only_diffusion_mode = d.bool()?;
         let peer_sharing = match len {
             Some(4) => Some(d.u8()?),
-            #[cfg(feature = "unstable")]
-            Some(5) => Some(d.u8()?),
             _ => None,
         };
         let query = match len {
             Some(4) => Some(d.bool()?),
-            #[cfg(feature = "unstable")]
-            Some(5) => Some(d.bool()?),
-            _ => None,
-        };
-        #[cfg(feature = "unstable")]
-        let peras_support = match len {
-            Some(5) => Some(d.bool()?),
             _ => None,
         };
 
@@ -371,8 +331,6 @@ impl<'b> Decode<'b, ()> for VersionData {
             initiator_only_diffusion_mode,
             peer_sharing,
             query,
-            #[cfg(feature = "unstable")]
-            peras_support,
         })
     }
 }
