@@ -221,40 +221,6 @@ impl VersionTable {
 
         VersionTable { values }
     }
-
-    /// Builds a version table for v15 and above with query mode disabled.
-    pub fn v15_and_above(network_magic: u64) -> VersionTable {
-        Self::v15_and_above_with_query(network_magic, false)
-    }
-
-    /// Builds a version table for v15 and above, optionally enabling query mode.
-    pub fn v15_and_above_with_query(network_magic: u64, query: bool) -> VersionTable {
-        let values = vec![
-            (
-                PROTOCOL_V15,
-                VersionData::new(
-                    network_magic,
-                    true,
-                    Some(PEER_SHARING_DISABLED),
-                    Some(query),
-                ),
-            ),
-            #[cfg(feature = "unstable")]
-            (
-                PROTOCOL_V16,
-                VersionData::new(
-                    network_magic,
-                    true,
-                    Some(PEER_SHARING_DISABLED),
-                    Some(query),
-                ),
-            ),
-        ]
-        .into_iter()
-        .collect::<HashMap<u64, VersionData>>();
-
-        VersionTable { values }
-    }
 }
 
 /// Version-specific data exchanged during a node-to-node handshake.
@@ -356,7 +322,6 @@ mod tests {
         for table in [
             VersionTable::v7_and_above_with_query(164, false),
             VersionTable::v11_and_above_with_query(164, false),
-            VersionTable::v15_and_above_with_query(164, false),
         ] {
             assert_eq!(
                 minicbor::to_vec(&table.values[&PROTOCOL_V16]).unwrap(),
