@@ -13,8 +13,8 @@
 //! with full figures for the selected EB in a detail strip; a log panel sits
 //! below. The EB→RB association is a slot heuristic (no on-wire link exists).
 //!
-//! v16 is only proposed with the `unstable` feature of `pallas-network2`;
-//! without it the peer negotiates at most v15 and no EB is fetched. Run with:
+//! v16 is only proposed with the `unstable` feature of `pallas-network2`.
+//! Without it the peer negotiates at most v15 and no EB is fetched. Run with:
 //!
 //! ```sh
 //! cargo run -p leios-tui --features pallas-network2/unstable

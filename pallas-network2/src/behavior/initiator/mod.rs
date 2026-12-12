@@ -1124,8 +1124,8 @@ mod tests {
 
     #[tokio::test]
     async fn leios_notify_and_fetch_flow() {
-        // Composition: handshake negotiates v16 → supports_leios → notify pull
-        // loop surfaces an offer → fetch command pulls the EB body.
+        // Composition: the handshake negotiates v16, so supports_leios holds, the
+        // notify pull loop surfaces an offer and a fetch command pulls the EB body.
         tokio::time::pause();
 
         let mut behavior = InitiatorBehavior::default();

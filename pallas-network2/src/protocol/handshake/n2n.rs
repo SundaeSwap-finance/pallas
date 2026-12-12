@@ -17,10 +17,8 @@ const PROTOCOL_V16: u64 = 16;
 
 const PEER_SHARING_DISABLED: u8 = 0;
 
-/// Minimum N2N protocol version that carries the Leios overlay. The Haskell node
-/// runs the leios-notify / leios-fetch mini-protocols only on connections that
-/// negotiated version 16 or higher; version 15 is mainline's SRV support and has
-/// no Leios mini-protocols, so opening them on a v15 connection gets it reset.
+/// Minimum N2N protocol version on which pallas runs the leios-notify and
+/// leios-fetch mini-protocols.
 pub const LEIOS_MIN_VERSION: u64 = PROTOCOL_V16;
 
 impl VersionTable {

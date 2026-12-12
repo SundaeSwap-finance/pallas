@@ -340,8 +340,6 @@ mod tests {
             hs.visit_inbound_msg(&pid, &mut state, &mut outbound);
 
             assert_eq!(state.connection, ConnectionState::Initialized);
-            // The Haskell node runs the Leios mini-protocols from v16 only; v15 is
-            // mainline's SRV support.
             assert_eq!(state.supports_leios(), version >= 16, "version {version}");
         }
     }

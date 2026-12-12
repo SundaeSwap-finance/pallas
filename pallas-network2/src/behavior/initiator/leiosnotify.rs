@@ -151,7 +151,6 @@ mod tests {
 
     #[test]
     fn housekeeping_does_not_open_leios_notify_on_v15_peer() {
-        // v15 is mainline's SRV support: the peer has no leios-notify mini-protocol.
         let mut b = LeiosNotifyBehavior;
         let pid = PeerId::test(1);
         let mut outbound = OutboundQueue::new();
