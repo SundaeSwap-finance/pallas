@@ -1,28 +1,24 @@
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
-use node_query_replies::{DIJKSTRA, Query, Verdict, exit_code, line, wait_for};
+use node_query_replies::{DIJKSTRA, Query, wait_for, write};
 use pallas_codec::utils::AnyCbor;
 use pallas_network::facades::NodeClient;
 use pallas_network::miniprotocols::localstate::queries_v16;
 
-const USAGE: &str =
-    "usage: node-query-replies <node socket> <network magic> [<seconds to wait for the node>]";
+const USAGE: &str = "usage: node-query-replies <node socket> <network magic> <directory> [<seconds to wait for the node>]";
 
 /// How long one query may take before its reply counts as missing.
 const QUERY_SECONDS: u64 = 600;
 
-/// How long the probe waits between two tries to reach the node in the Dijkstra
-/// era.
+/// How long the writer waits between two tries to reach the node in the
+/// Dijkstra era.
 const RETRY_SECONDS: u64 = 5;
 
 fn main() -> ExitCode {
-    println!(
-        "node-query-replies built from pallas {}",
-        option_env!("GITHUB_SHA").unwrap_or("unknown")
-    );
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let (socket, magic, wait) = match parse(&args) {
+    let (socket, magic, dir, wait) = match parse(&args) {
         Ok(parsed) => parsed,
         Err(problem) => {
             eprintln!("{problem}\n{USAGE}");
@@ -39,17 +35,22 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let verdicts = runtime.block_on(probe(&socket, magic, wait));
-    ExitCode::from(exit_code(&verdicts))
+    match runtime.block_on(run(&socket, magic, &dir, wait)) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(problem) => {
+            eprintln!("{problem}");
+            ExitCode::from(2)
+        }
+    }
 }
 
-fn parse(args: &[String]) -> Result<(String, u64, Duration), String> {
-    let (socket, magic, wait) = match args {
-        [socket, magic] => (socket, magic, "600"),
-        [socket, magic, wait] => (socket, magic, wait.as_str()),
+fn parse(args: &[String]) -> Result<(String, u64, PathBuf, Duration), String> {
+    let (socket, magic, dir, wait) = match args {
+        [socket, magic, dir] => (socket, magic, dir, "600"),
+        [socket, magic, dir, wait] => (socket, magic, dir, wait.as_str()),
         _ => {
             return Err(format!(
-                "expected two or three arguments, found {}",
+                "expected three or four arguments, found {}",
                 args.len()
             ));
         }
@@ -60,47 +61,47 @@ fn parse(args: &[String]) -> Result<(String, u64, Duration), String> {
     let wait = wait
         .parse()
         .map_err(|e| format!("seconds to wait {wait}, {e}"))?;
-    Ok((socket.clone(), magic, Duration::from_secs(wait)))
+    Ok((
+        socket.clone(),
+        magic,
+        PathBuf::from(dir),
+        Duration::from_secs(wait),
+    ))
 }
 
-/// Sends every query to one ledger state of the node at `socket` and prints a
-/// line per reply.
-async fn probe(socket: &str, magic: u64, wait: Duration) -> Vec<Verdict> {
-    let reached = wait_for(wait, Duration::from_secs(RETRY_SECONDS), || {
+/// Sends every query to one ledger state of the node at `socket` and writes the
+/// replies to `dir` once every query has one.
+async fn run(socket: &str, magic: u64, dir: &Path, wait: Duration) -> Result<(), String> {
+    let mut client = wait_for(wait, Duration::from_secs(RETRY_SECONDS), || {
         reach(socket, magic)
     })
-    .await;
-    let mut client = match reached {
-        Ok(client) => client,
-        Err(reason) => return cannot_tell_all(&format!("the node is not ready, {reason}")),
-    };
-    let mut verdicts = Vec::new();
+    .await
+    .map_err(|reason| format!("the node is not ready, {reason}"))?;
+    let replies = ask(&mut client).await;
+    client.abort().await;
+    let replies = replies?;
+    write(dir, DIJKSTRA, &replies).map_err(|e| format!("cannot write {}, {e}", dir.display()))?;
+    for (query, reply) in &replies {
+        println!("{} {} bytes", query.name(), reply.len());
+    }
+    Ok(())
+}
+
+/// The reply of the node to each query, in the order sent.
+async fn ask(client: &mut NodeClient) -> Result<Vec<(Query, Vec<u8>)>, String> {
+    let mut replies = Vec::new();
     for query in Query::ALL {
         let request = AnyCbor::from_encode(query.request(DIJKSTRA));
-        let sent = tokio::time::timeout(
+        let reply = tokio::time::timeout(
             Duration::from_secs(QUERY_SECONDS),
             client.statequery().query_any(request),
         )
-        .await;
-        let verdict = match sent {
-            Ok(Ok(reply)) => query.judge(reply.raw_bytes()),
-            Ok(Err(error)) => Verdict::CannotTell(format!("the query failed, {error}")),
-            Err(_) => Verdict::CannotTell(format!("no reply within {QUERY_SECONDS}s")),
-        };
-        println!("{}", line(query, &verdict));
-        let lost = matches!(verdict, Verdict::CannotTell(_));
-        verdicts.push(verdict);
-        if lost {
-            for rest in &Query::ALL[verdicts.len()..] {
-                let verdict = Verdict::CannotTell(format!("{} went unanswered", query.name()));
-                println!("{}", line(*rest, &verdict));
-                verdicts.push(verdict);
-            }
-            break;
-        }
+        .await
+        .map_err(|_| format!("{} had no reply within {QUERY_SECONDS}s", query.name()))?
+        .map_err(|e| format!("{} failed, {e}", query.name()))?;
+        replies.push((query, reply.raw_bytes().to_vec()));
     }
-    client.abort().await;
-    verdicts
+    Ok(replies)
 }
 
 /// Connects to the node and acquires its tip, once the node's ledger is in the
@@ -125,15 +126,4 @@ async fn reach(socket: &str, magic: u64) -> Result<NodeClient, String> {
             Err(format!("cannot read the era, {error}"))
         }
     }
-}
-
-fn cannot_tell_all(reason: &str) -> Vec<Verdict> {
-    Query::ALL
-        .iter()
-        .map(|query| {
-            let verdict = Verdict::CannotTell(reason.to_string());
-            println!("{}", line(*query, &verdict));
-            verdict
-        })
-        .collect()
 }

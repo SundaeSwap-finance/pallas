@@ -1,203 +1,35 @@
-#![cfg(feature = "unstable")]
-
 use std::cell::Cell;
+use std::fs;
 use std::time::Duration;
 
-use node_query_replies::{Query, Verdict, exit_code, line, verdict, wait_for};
-use pallas_codec::minicbor::{self, Decode, Decoder, Encode, Encoder};
+use node_query_replies::{DIJKSTRA, Query, wait_for, write};
 
-/// The protocol parameters a Musashi node sent in week 49, as the bytes inside
-/// the reply's tag 24.
-const PPARAMS_W49: &[u8] = include_bytes!("data/pparams-w49.cbor");
-
-/// The outputs a Musashi node sent in week 49 for an address holding Plutus V2
-/// reference scripts, as the bytes inside the reply's tag 24.
-const UTXO_V2_REFS_W49: &[u8] = include_bytes!("data/utxo-address-plutus-v2-refs-w49.cbor");
-
-/// The outputs a Musashi node sent in week 49 for an address holding Plutus V3
-/// reference scripts, as the bytes inside the reply's tag 24.
-const UTXO_V3_REFS_W49: &[u8] = include_bytes!("data/utxo-address-plutus-v3-refs-w49.cbor");
-
-/// The reply the node sends to a GetCBOR query around `inner`.
-fn get_cbor_reply(inner: &[u8]) -> Vec<u8> {
-    let mut encoder = Encoder::new(Vec::new());
-    encoder
-        .array(1)
+#[test]
+fn writes_each_reply_and_the_era_they_answer() {
+    let dir = std::env::temp_dir().join(format!("node-query-replies-{}", std::process::id()));
+    let replies = [
+        (Query::CurrentEra, vec![0x07]),
+        (Query::ChainBlockNo, vec![0x81, 0x00]),
+    ];
+    write(&dir, DIJKSTRA, &replies).unwrap();
+    let mut names: Vec<_> = fs::read_dir(&dir)
         .unwrap()
-        .tag(minicbor::data::IanaTag::Cbor)
-        .unwrap()
-        .bytes(inner)
-        .unwrap();
-    encoder.into_writer()
-}
-
-#[test]
-fn reads_an_era_back_to_the_same_bytes() {
-    assert_eq!(Query::CurrentEra.judge(&[0x07]), Verdict::Same { len: 1 });
-}
-
-#[test]
-fn names_the_first_byte_where_the_re_encoding_differs() {
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
     assert_eq!(
-        Query::CurrentEra.judge(&[0x18, 0x07]),
-        Verdict::Differs {
-            ours: 1,
-            theirs: 2,
-            at: 0
-        }
-    );
-}
-
-#[test]
-fn names_trailing_bytes_as_a_difference() {
-    assert_eq!(
-        Query::CurrentEra.judge(&[0x07, 0x00]),
-        Verdict::Differs {
-            ours: 1,
-            theirs: 2,
-            at: 1
-        }
-    );
-}
-
-#[test]
-fn reports_pallas_refusal_of_a_reply() {
-    let Verdict::Refused(error) = Query::CurrentPParams.judge(&[0x80]) else {
-        panic!("an empty array is not a pparams reply");
-    };
-    assert!(!error.is_empty());
-}
-
-#[test]
-fn reports_an_empty_reply_as_refused() {
-    assert!(matches!(Query::CurrentEra.judge(&[]), Verdict::Refused(_)));
-}
-
-/// A type whose decoder panics.
-struct Panics;
-
-impl<'b> Decode<'b, ()> for Panics {
-    fn decode(_: &mut Decoder<'b>, _: &mut ()) -> Result<Self, minicbor::decode::Error> {
-        panic!("a decoder that panics")
-    }
-}
-
-impl Encode<()> for Panics {
-    fn encode<W: minicbor::encode::Write>(
-        &self,
-        _: &mut Encoder<W>,
-        _: &mut (),
-    ) -> Result<(), minicbor::encode::Error<W::Error>> {
-        Ok(())
-    }
-}
-
-#[test]
-fn reports_a_decoder_panic_as_refused() {
-    let Verdict::Refused(error) = verdict::<Panics>(&[0x00]) else {
-        panic!("a panic is a refusal");
-    };
-    assert!(error.contains("a decoder that panics"), "{error}");
-}
-
-#[test]
-fn reads_week_49_protocol_parameters_back_to_the_same_bytes() {
-    let reply = get_cbor_reply(PPARAMS_W49);
-    let found = Query::CurrentPParams.judge(&reply);
-
-    assert_eq!(found, Verdict::Same { len: reply.len() });
-    let printed = line(Query::CurrentPParams, &found);
-    assert!(printed.starts_with("PASS GetCurrentPParams "), "{printed}");
-}
-
-#[test]
-fn reads_week_49_outputs_back_to_the_same_bytes() {
-    for inner in [UTXO_V2_REFS_W49, UTXO_V3_REFS_W49] {
-        let reply = get_cbor_reply(inner);
-        assert_eq!(
-            Query::UTxOWhole.judge(&reply),
-            Verdict::Same { len: reply.len() }
-        );
-    }
-}
-
-#[test]
-fn names_a_wrong_tag_around_the_outputs_as_a_difference() {
-    let mut reply = get_cbor_reply(UTXO_V2_REFS_W49);
-    reply[2] = 0x19;
-    assert_eq!(
-        Query::UTxOWhole.judge(&reply),
-        Verdict::Differs {
-            ours: reply.len(),
-            theirs: reply.len(),
-            at: 2
-        }
-    );
-}
-
-#[test]
-fn prints_pass_with_the_type_read_as() {
-    let printed = line(Query::UTxOWhole, &Verdict::Same { len: 3 });
-    assert_eq!(
-        printed,
-        "PASS GetUTxOWhole read as (CborWrap<dijkstra::UTxOWhole>,): 3 bytes re-encode the same"
-    );
-}
-
-#[test]
-fn prints_a_difference_as_fail() {
-    let printed = line(
-        Query::UTxOWhole,
-        &Verdict::Differs {
-            ours: 5,
-            theirs: 6,
-            at: 2,
-        },
+        names,
+        ["GetChainBlockNo.cbor", "GetCurrentEra.cbor", "source.json"]
     );
     assert_eq!(
-        printed,
-        "FAIL GetUTxOWhole read as (CborWrap<dijkstra::UTxOWhole>,): re-encoding differs, 5 bytes against the node's 6, first difference at byte 2"
-    );
-}
-
-#[test]
-fn prints_cannot_tell_as_fail() {
-    let printed = line(Query::ChainPoint, &Verdict::CannotTell("no reply".into()));
-    assert_eq!(
-        printed,
-        "FAIL GetChainPoint read as Point: cannot tell, no reply"
-    );
-}
-
-#[test]
-fn exits_0_only_when_every_reply_passed() {
-    assert_eq!(
-        exit_code(&[Verdict::Same { len: 1 }, Verdict::Same { len: 2 }]),
-        0
+        fs::read(dir.join("GetChainBlockNo.cbor")).unwrap(),
+        [0x81, 0x00]
     );
     assert_eq!(
-        exit_code(&[Verdict::Same { len: 1 }, Verdict::Refused("x".into())]),
-        1
+        fs::read_to_string(dir.join("source.json")).unwrap(),
+        "{\"era\": 7}\n"
     );
-    assert_eq!(
-        exit_code(&[
-            Verdict::Differs {
-                ours: 1,
-                theirs: 2,
-                at: 0
-            },
-            Verdict::Same { len: 1 }
-        ]),
-        1
-    );
-    assert_eq!(
-        exit_code(&[
-            Verdict::Refused("x".into()),
-            Verdict::CannotTell("y".into())
-        ]),
-        2
-    );
-    assert_eq!(exit_code(&[]), 2);
+    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[tokio::test(start_paused = true)]
