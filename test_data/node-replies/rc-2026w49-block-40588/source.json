@@ -1,0 +1,8 @@
+{
+  "era": 7,
+  "node": "cardano-node 11.3.0.164 git rev 2d43d1c55d653dcdea665f638d24bc5a5349391a",
+  "image": "ghcr.io/input-output-hk/ouroboros-leios/cardano-node-testnet@sha256:40f490ff4620b437f104ec26690720bcb636883ffcbcb1a305e6e3ceb90f1be4",
+  "config": "the Musashi node's own, on its box",
+  "written": "2026-12-12T19:45:15Z, at slot 848690 and block 40588",
+  "cut": "each file is a GetUTxOByAddress reply for one address holding Plutus V2 or V3 reference scripts, and the capture kept the bytes inside tag 24, so the reply array, tag and byte string header around them are written again"
+}
