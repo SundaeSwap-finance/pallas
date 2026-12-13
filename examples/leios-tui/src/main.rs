@@ -31,7 +31,7 @@ use std::time::Duration;
 use crossterm::event::EventStream;
 use futures::StreamExt;
 use pallas_network2::{
-    Manager,
+    Manager, PeerId,
     behavior::{
         AnyMessage,
         initiator::{
@@ -46,7 +46,7 @@ use ratatui::DefaultTerminal;
 use tokio::{select, time::Interval};
 use tracing_subscriber::{EnvFilter, layer::SubscriberExt, util::SubscriberInitExt};
 
-use dashboard::{Action, Dashboard};
+use dashboard::{Action, Dashboard, fmt_eb};
 
 /// Public bootstrap relay for the Leios "Musashi Dojo" testnet.
 const LEIOS_RELAY: &str = "leios-node.play.dev.cardano.org:3001";
@@ -54,11 +54,44 @@ const LEIOS_RELAY: &str = "leios-node.play.dev.cardano.org:3001";
 /// Network magic for the Leios testnet.
 const LEIOS_TESTNET_MAGIC: u64 = 164;
 
-/// Chain-sync intersection point, so we follow near the tip instead of replaying
-/// from origin. The testnet resets periodically; replace with a current point if
-/// the intersection is not found.
-const INTERSECT_SLOT: u64 = 2889961;
-const INTERSECT_HASH: &str = "f0221534bd8fa9ec6c7b8c36348718b6a382c40cc39824681a2003af9c820eeb";
+/// Returns the points chain sync intersects at, the relay's tip first and then
+/// origin, which every chain holds.
+fn sync_start(tip: Point) -> Vec<Point> {
+    vec![tip, Point::Origin]
+}
+
+/// Returns a behavior that proposes v11 to v16 with the testnet magic, so the
+/// peer can negotiate v16 and enable the Leios mini-protocols.
+fn leios_behavior() -> InitiatorBehavior {
+    InitiatorBehavior {
+        handshake: HandshakeBehavior::new(HandshakeConfig {
+            supported_version: VersionTable::v11_and_above_with_query(LEIOS_TESTNET_MAGIC, false),
+        }),
+        ..Default::default()
+    }
+}
+
+/// Returns the tip of the relay's chain, from its answer to an intersection at
+/// origin on a connection of its own.
+async fn relay_tip(peer: PeerId) -> Point {
+    let mut network = Manager::new(TcpInterface::new(), leios_behavior());
+    network.execute(InitiatorCommand::IncludePeer(peer));
+    network.execute(InitiatorCommand::StartSync(vec![Point::Origin]));
+    let mut housekeeping = tokio::time::interval(Duration::from_secs(3));
+
+    loop {
+        select! {
+            _ = housekeeping.tick() => {
+                network.execute(InitiatorCommand::Housekeeping);
+            }
+            evt = network.poll_next() => {
+                if let Some(InitiatorEvent::IntersectionFound(_, _, tip)) = evt {
+                    return tip.0;
+                }
+            }
+        }
+    }
+}
 
 struct LeiosNode {
     network: Manager<TcpInterface<AnyMessage>, InitiatorBehavior, AnyMessage>,
@@ -70,22 +103,8 @@ struct LeiosNode {
 
 impl LeiosNode {
     fn new(dashboard: Dashboard) -> Self {
-        let interface = TcpInterface::new();
-
-        // Propose v11..=v16 with the testnet magic so the peer can negotiate v16
-        // and enable the Leios mini-protocols.
-        let behavior = InitiatorBehavior {
-            handshake: HandshakeBehavior::new(HandshakeConfig {
-                supported_version: VersionTable::v11_and_above_with_query(
-                    LEIOS_TESTNET_MAGIC,
-                    false,
-                ),
-            }),
-            ..Default::default()
-        };
-
         Self {
-            network: Manager::new(interface, behavior),
+            network: Manager::new(TcpInterface::new(), leios_behavior()),
             housekeeping_interval: tokio::time::interval(Duration::from_secs(3)),
             render_interval: tokio::time::interval(Duration::from_millis(200)),
             input: EventStream::new(),
@@ -149,7 +168,7 @@ async fn main() -> std::io::Result<()> {
     let dashboard = Dashboard::new(LEIOS_RELAY.to_string(), LEIOS_TESTNET_MAGIC, log);
     let mut node = LeiosNode::new(dashboard);
 
-    let peer = LEIOS_RELAY
+    let peer: PeerId = LEIOS_RELAY
         .parse()
         .expect("LEIOS_RELAY should be a valid host:port");
 
@@ -159,16 +178,26 @@ async fn main() -> std::io::Result<()> {
         "connecting to Leios testnet"
     );
 
+    let tip = relay_tip(peer.clone()).await;
+    tracing::info!(tip = %fmt_eb(&tip), "relay tip read");
+
     node.network.execute(InitiatorCommand::IncludePeer(peer));
-    let intersect = Point::Specific(
-        INTERSECT_SLOT,
-        hex::decode(INTERSECT_HASH).expect("INTERSECT_HASH should be valid hex"),
-    );
     node.network
-        .execute(InitiatorCommand::StartSync(vec![intersect]));
+        .execute(InitiatorCommand::StartSync(sync_start(tip)));
 
     let mut terminal = ratatui::init();
     let result = node.run(&mut terminal).await;
     ratatui::restore();
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chain_sync_starts_at_the_tip_and_falls_back_to_origin() {
+        let tip = Point::Specific(1_000, vec![0xCD; 32]);
+        assert_eq!(sync_start(tip.clone()), vec![tip, Point::Origin]);
+    }
 }
