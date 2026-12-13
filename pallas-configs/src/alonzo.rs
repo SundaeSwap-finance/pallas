@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn injected_arrays_keep_every_value() {
-        let values = |len: i64| (0..len).collect::<Vec<i64>>();
+        let values = |len: i64| (-1..len - 1).collect::<Vec<i64>>();
 
         let mut value = test_data_json("devnet");
         value["extraConfig"]["costModels"] = serde_json::json!({
