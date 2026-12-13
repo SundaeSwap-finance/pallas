@@ -241,7 +241,7 @@ pub enum TransactionOutput {
 }
 
 /// Map form of a Dijkstra transaction output.
-#[derive(Debug, Encode, Decode, PartialEq, Eq, Clone)]
+#[derive(Debug, Encode, PartialEq, Eq, Clone)]
 #[cbor(map)]
 pub struct PostAlonsoTransactionOutput {
     #[n(0)]
@@ -256,6 +256,13 @@ pub struct PostAlonsoTransactionOutput {
     #[n(3)]
     pub script_ref: Option<CborWrap<ScriptRef>>,
 }
+
+pallas_codec::decode_map_record!(PostAlonsoTransactionOutput,
+    0 => address,
+    1 => amount,
+    2 => inline_datum,
+    3 => script_ref,
+);
 
 /// Script a Dijkstra output holds as its reference script.
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -414,6 +421,38 @@ mod tests {
         let debug = reads_and_reencodes(&reply(&output));
 
         assert!(debug.contains("Legacy("), "{debug}");
+    }
+
+    #[test]
+    fn a_reply_with_an_indefinite_output_map_reads() {
+        let reply_read: UTxOByAddress =
+            minicbor::decode(&reply(&format!("bf{}{COIN}ff", address()))).unwrap();
+
+        assert_eq!(
+            hex::encode(minicbor::to_vec(&reply_read).unwrap()),
+            hex::encode(reply(&format!("a2{}{COIN}", address())))
+        );
+    }
+
+    #[test]
+    fn a_reply_with_a_repeated_output_key_reads_the_last_value() {
+        let reply_read: UTxOByAddress =
+            minicbor::decode(&reply(&format!("a3{}{COIN}011a001e8480", address()))).unwrap();
+
+        assert!(
+            format!("{reply_read:?}").contains("2000000"),
+            "{reply_read:?}"
+        );
+    }
+
+    #[test]
+    fn a_reply_with_an_unknown_output_key_is_refused() {
+        let error = refusal(&reply(&format!("a3{}{COIN}0400", address())));
+
+        assert!(
+            error.contains("unknown key 4 in PostAlonsoTransactionOutput"),
+            "{error}"
+        );
     }
 
     #[test]
