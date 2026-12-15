@@ -1,4 +1,4 @@
-/// Emits parts of `Mapper<C>` that v1alpha and v1beta share.
+/// Emits the parts of `Mapper<C>` that only the schemas before v1 keep.
 macro_rules! impl_cardano_mapper_before_v1 {
     () => {
         /// The message this schema maps a protocol parameter update to.
@@ -65,6 +65,12 @@ macro_rules! impl_cardano_mapper_before_v1 {
             _: Option<&pallas_primitives::dijkstra::BlsKey>,
         ) -> Option<u5c::certificate::Certificate> {
             cert
+        }
+
+        /// The fields a sub transaction shares, which this schema defines on the transaction itself.
+        #[cfg(all(test, feature = "unstable"))]
+        fn common(tx: &u5c::Tx) -> &u5c::Tx {
+            tx
         }
 
         /// Returns the redeemer's own encoding, which is the original CBOR this schema maps for it.
@@ -230,6 +236,31 @@ macro_rules! impl_cardano_mapper_before_v1 {
 
                 assert_eq!(map(1 << 63), Int(i64::MIN));
                 assert_eq!(map(-(1 << 63) - 1), Int(i64::MAX));
+            }
+
+            #[test]
+            #[cfg(feature = "unstable")]
+            fn withdrawals_map_in_the_byte_order_of_their_reward_accounts() {
+                use crate::testing::{
+                    conway_tx_with_key_and_script_withdrawals, KEY_REWARD_ACCOUNT,
+                    SCRIPT_REWARD_ACCOUNT,
+                };
+
+                let mapped =
+                    Mapper::new(NoLedger).map_tx(&conway_tx_with_key_and_script_withdrawals());
+                let withdrawals: Vec<_> = mapped
+                    .withdrawals
+                    .iter()
+                    .map(|x| (x.reward_account.to_vec(), x.redeemer.is_some()))
+                    .collect();
+
+                assert_eq!(
+                    withdrawals,
+                    vec![
+                        (KEY_REWARD_ACCOUNT.to_vec(), true),
+                        (SCRIPT_REWARD_ACCOUNT.to_vec(), false),
+                    ]
+                );
             }
 
             #[cfg(feature = "unstable")]
