@@ -250,7 +250,7 @@ pub enum MultiEraTx<'b> {
 #[derive(Debug, Clone)]
 pub struct TopLevelFacts<'b> {
     success: bool,
-    plutus_data: &'b [KeepRaw<'b, pallas_primitives::PlutusData>],
+    plutus_data: Cow<'b, [KeepRaw<'b, pallas_primitives::PlutusData>]>,
 }
 
 /// Ada-plus-multi-asset value normalized across eras.
