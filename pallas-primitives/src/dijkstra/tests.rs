@@ -2877,6 +2877,44 @@ fn a_gov_action_reads_either_length_form() {
 }
 
 #[test]
+fn a_certificate_reads_either_length_form() {
+    let credential = format!("8200{HASH}");
+    let drep = "8102";
+    assert_reads_either_length_form::<Certificate>(&[
+        format!("8302{credential}{HASH}"),
+        format!("8a03{HASH}{HASH32}0a0ad81e820102{REWARD}d9010281{HASH}80f6"),
+        format!("8304{HASH}05"),
+        format!("8307{credential}0a"),
+        format!("8308{credential}0a"),
+        format!("8309{credential}{drep}"),
+        format!("840a{credential}{HASH}{drep}"),
+        format!("840b{credential}{HASH}0a"),
+        format!("840c{credential}{drep}0a"),
+        format!("850d{credential}{HASH}{drep}0a"),
+        format!("830e{credential}8201{HASH}"),
+        format!("830f{credential}f6"),
+        format!("8410{credential}0af6"),
+        format!("8311{credential}0a"),
+        format!("8312{credential}f6"),
+    ]);
+}
+
+#[test]
+fn the_certificates_dijkstra_removed_are_refused_as_removed() {
+    let credential = format!("8200{HASH}");
+    for (variant, removed) in [(5, false), (0, true), (1, true)] {
+        let bytes = hex::decode(format!("82{variant:02x}{credential}")).unwrap();
+        let err = minicbor::decode::<Certificate>(&bytes)
+            .expect_err("no Dijkstra certificate has this variant");
+        assert_eq!(
+            err.to_string().contains("removed in Dijkstra"),
+            removed,
+            "variant {variant}: {err}"
+        );
+    }
+}
+
+#[test]
 fn a_script_reference_reads_either_length_form() {
     assert_reads_either_length_form::<ScriptRef>(&[
         format!("82008200{HASH}"),
