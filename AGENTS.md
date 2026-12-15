@@ -79,6 +79,7 @@ Feature runs:
 cargo test -p pallas-network -p pallas-network2 --features blueprint
 cargo test -p pallas-primitives -p pallas-traverse -p pallas-utxorpc -p pallas-network -p pallas-hardano -p pallas-network2 --features unstable
 cargo test -p pallas-primitives -p pallas-network2 --features unstable,blueprint
+cargo test -p pallas-validate --features unstable
 cargo check --workspace --all-targets --no-default-features
 cargo check --workspace --all-targets --all-features
 ```
@@ -180,6 +181,9 @@ Where to start for common jobs:
 - `pallas-primitives/unstable` adds the `dijkstra` module.
 - `pallas-traverse/unstable` adds Dijkstra to the `MultiEra*` types and makes `MultiEraHeader`
   non-exhaustive, so a match over it needs a wildcard arm.
+- `pallas-validate/unstable` adds the Dijkstra protocol parameters to `MultiEraProtocolParameters`.
+  A Dijkstra transaction under them fails `phase1::validate_tx` with
+  `ValidationError::UnsupportedEra`.
 - `pallas-utxorpc/unstable` maps Dijkstra through the accessors that can hold its types.
 - `pallas-network/unstable` decodes Dijkstra tx rejections: `ShelleyBasedEra::Dijkstra`,
   `TxValidationError::DijkstraTxValidationError` and the `localtxsubmission::dijkstra` module.
@@ -191,7 +195,7 @@ Where to start for common jobs:
   makes `InitiatorEvent` non-exhaustive, so a match over it needs a wildcard arm. It writes a
   LeiosFetch endorser block in tag 24 and reads one with or without the tag. It writes each
   LeiosFetch bitmap window as an eight byte string and reads one as bytes or an integer.
-- `pallas/unstable` turns on all six, and also the umbrella's `hardano` feature. It turns on
+- `pallas/unstable` turns on all seven, and also the umbrella's `hardano` feature. It turns on
   `pallas-network2/unstable` only with the `network2` feature.
 
 [`llms.txt`](llms.txt) is an index of the crate docs and examples.
