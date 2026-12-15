@@ -47,8 +47,9 @@
 //!
 //! Each version has a snapshot test that decodes a fixed Babbage block and
 //! compares the mapper output against a JSON file under `test_data/`
-//! (`u5c_v1alpha.json`, `u5c_v1beta.json`, `u5c_v1.json`). To overwrite the
-//! snapshots with the current mapper output:
+//! (`u5c_v1alpha.json`, `u5c_v1beta.json`, `u5c_v1.json`), and v1 has a
+//! second one, `u5c_v1_dijkstra.json`, from a Dijkstra block. To overwrite
+//! the snapshots with the current mapper output:
 //!
 //! ```sh
 //! REGENERATE_SNAPSHOTS=1 cargo test -p pallas-utxorpc --features unstable
