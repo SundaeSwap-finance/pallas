@@ -1,18 +1,7 @@
-/// Emits the version-agnostic body of `Mapper<C: LedgerContext>` for a given
-/// `utxorpc_spec::utxorpc::vXxxx::cardano` module path. Methods that diverge
-/// between v1alpha and v1beta (`map_tx_datum`, `map_tx_output`, `map_asset`,
-/// `map_policy_assets`, `map_conway_gov_action`, `map_tx`) are NOT emitted
-/// here — each version's `mod.rs` defines them in a separate impl block.
+/// Emits the parts of `Mapper<C>` that every schema version shares, for the schema module given.
 macro_rules! impl_cardano_mapper_shared {
     ($u5c:path) => {
         use $u5c as u5c;
-
-        fn rational_number_to_u5c(value: pallas_primitives::RationalNumber) -> u5c::RationalNumber {
-            u5c::RationalNumber {
-                numerator: value.numerator as i32,
-                denominator: value.denominator as u32,
-            }
-        }
 
         fn u64_to_bigint(value: u64) -> Option<u5c::BigInt> {
             if value <= i64::MAX as u64 {
@@ -48,6 +37,39 @@ macro_rules! impl_cardano_mapper_shared {
             }
         }
 
+        fn pool_voting_thresholds_to_u5c(
+            value: pallas_primitives::conway::PoolVotingThresholds,
+        ) -> u5c::VotingThresholds {
+            u5c::VotingThresholds {
+                thresholds: vec![
+                    rational_number_to_u5c(value.motion_no_confidence),
+                    rational_number_to_u5c(value.committee_normal),
+                    rational_number_to_u5c(value.committee_no_confidence),
+                    rational_number_to_u5c(value.hard_fork_initiation),
+                    rational_number_to_u5c(value.security_voting_threshold),
+                ],
+            }
+        }
+
+        fn drep_voting_thresholds_to_u5c(
+            value: pallas_primitives::conway::DRepVotingThresholds,
+        ) -> u5c::VotingThresholds {
+            u5c::VotingThresholds {
+                thresholds: vec![
+                    rational_number_to_u5c(value.motion_no_confidence),
+                    rational_number_to_u5c(value.committee_normal),
+                    rational_number_to_u5c(value.committee_no_confidence),
+                    rational_number_to_u5c(value.update_constitution),
+                    rational_number_to_u5c(value.hard_fork_initiation),
+                    rational_number_to_u5c(value.pp_network_group),
+                    rational_number_to_u5c(value.pp_economic_group),
+                    rational_number_to_u5c(value.pp_technical_group),
+                    rational_number_to_u5c(value.pp_governance_group),
+                    rational_number_to_u5c(value.treasury_withdrawal),
+                ],
+            }
+        }
+
         /// Map an anchor, whose type every era carrying one shares.
         fn map_anchor(x: &pallas_primitives::conway::Anchor) -> u5c::Anchor {
             u5c::Anchor {
@@ -65,6 +87,24 @@ macro_rules! impl_cardano_mapper_shared {
             }
         }
 
+        /// Maps a credential to its u5c message.
+        fn map_credential(x: &pallas_primitives::StakeCredential) -> u5c::StakeCredential {
+            use pallas_primitives::StakeCredential;
+
+            let inner = match x {
+                StakeCredential::AddrKeyhash(x) => {
+                    u5c::stake_credential::StakeCredential::AddrKeyHash(x.to_vec().into())
+                }
+                StakeCredential::ScriptHash(x) => {
+                    u5c::stake_credential::StakeCredential::ScriptHash(x.to_vec().into())
+                }
+            };
+
+            u5c::StakeCredential {
+                stake_credential: inner.into(),
+            }
+        }
+
         /// A native script clause without its children, for any era's script type.
         enum NativeClause<'a> {
             Pubkey(&'a pallas_crypto::hash::Hash<28>),
@@ -78,25 +118,6 @@ macro_rules! impl_cardano_mapper_shared {
         }
 
         impl<C: $crate::LedgerContext> Mapper<C> {
-            #[deprecated(
-                since = "1.5.0",
-                note = "use map_multi_era_purpose. This method cannot represent the Dijkstra Guarding tag"
-            )]
-            pub fn map_purpose(
-                &self,
-                x: &pallas_primitives::conway::RedeemerTag,
-            ) -> u5c::RedeemerPurpose {
-                use pallas_primitives::conway;
-                match x {
-                    conway::RedeemerTag::Spend => u5c::RedeemerPurpose::Spend,
-                    conway::RedeemerTag::Mint => u5c::RedeemerPurpose::Mint,
-                    conway::RedeemerTag::Cert => u5c::RedeemerPurpose::Cert,
-                    conway::RedeemerTag::Reward => u5c::RedeemerPurpose::Reward,
-                    conway::RedeemerTag::Vote => u5c::RedeemerPurpose::Vote,
-                    conway::RedeemerTag::Propose => u5c::RedeemerPurpose::Propose,
-                }
-            }
-
             pub fn map_multi_era_purpose(
                 &self,
                 x: &pallas_traverse::MultiEraRedeemerTag,
@@ -118,7 +139,11 @@ macro_rules! impl_cardano_mapper_shared {
                 }
             }
 
-            pub fn map_redeemer(&self, x: &pallas_traverse::MultiEraRedeemer) -> u5c::Redeemer {
+            fn map_redeemer_with_cbor(
+                &self,
+                x: &pallas_traverse::MultiEraRedeemer,
+                original_cbor: Vec<u8>,
+            ) -> u5c::Redeemer {
                 u5c::Redeemer {
                     purpose: self.map_multi_era_purpose(&x.multi_era_tag()).into(),
                     payload: self.map_plutus_datum(x.data()).into(),
@@ -127,8 +152,16 @@ macro_rules! impl_cardano_mapper_shared {
                         steps: x.ex_units().steps,
                         memory: x.ex_units().mem,
                     }),
-                    original_cbor: x.encode().into(),
+                    original_cbor: original_cbor.into(),
                 }
+            }
+
+            fn map_tx_redeemer(
+                &self,
+                x: &pallas_traverse::MultiEraRedeemer,
+                tx: &pallas_traverse::MultiEraTx,
+            ) -> u5c::Redeemer {
+                self.map_redeemer_with_cbor(x, redeemer_cbor(x, tx))
             }
 
             fn decode_resolved_utxo(
@@ -160,7 +193,9 @@ macro_rules! impl_cardano_mapper_shared {
                     tx_hash: input.hash().to_vec().into(),
                     output_index: input.index() as u32,
                     as_output: self.decode_resolved_utxo(resolved, input, tx),
-                    redeemer: tx.find_spend_redeemer(order).map(|x| self.map_redeemer(&x)),
+                    redeemer: tx
+                        .find_spend_redeemer(order)
+                        .map(|x| self.map_tx_redeemer(&x, tx)),
                 }
             }
 
@@ -320,19 +355,7 @@ macro_rules! impl_cardano_mapper_shared {
                 &self,
                 x: &pallas_primitives::babbage::StakeCredential,
             ) -> u5c::StakeCredential {
-                use pallas_primitives::babbage;
-                let inner = match x {
-                    babbage::StakeCredential::AddrKeyhash(x) => {
-                        u5c::stake_credential::StakeCredential::AddrKeyHash(x.to_vec().into())
-                    }
-                    babbage::StakeCredential::ScriptHash(x) => {
-                        u5c::stake_credential::StakeCredential::ScriptHash(x.to_vec().into())
-                    }
-                };
-
-                u5c::StakeCredential {
-                    stake_credential: inner.into(),
-                }
+                map_credential(x)
             }
 
             pub fn map_relay(&self, x: &pallas_primitives::alonzo::Relay) -> u5c::Relay {
@@ -370,7 +393,7 @@ macro_rules! impl_cardano_mapper_shared {
                     coin: u64_to_bigint(x.1),
                     redeemer: tx
                         .find_withdrawal_redeemer(order)
-                        .map(|x| self.map_redeemer(&x)),
+                        .map(|x| self.map_tx_redeemer(&x, tx)),
                 }
             }
 
@@ -484,7 +507,7 @@ macro_rules! impl_cardano_mapper_shared {
             pub fn map_plutus_bigint(&self, x: &pallas_primitives::alonzo::BigInt) -> u5c::BigInt {
                 use pallas_primitives::babbage;
                 let inner = match x {
-                    babbage::BigInt::Int(x) => u5c::big_int::BigInt::Int(i128::from(x.0) as i64),
+                    babbage::BigInt::Int(x) => map_plutus_int(i128::from(x.0)),
                     babbage::BigInt::BigUInt(x) => {
                         u5c::big_int::BigInt::BigUInt(Vec::<u8>::from(x.clone()).into())
                     }
@@ -568,11 +591,112 @@ macro_rules! impl_cardano_mapper_shared {
                 u5c::GovernanceActionProposal {
                     deposit: u64_to_bigint(x.deposit()),
                     reward_account: x.reward_account().to_vec().into(),
-                    gov_action: x
-                        .as_conway()
-                        .map(|x| self.map_conway_gov_action(&x.gov_action)),
+                    gov_action: Some(self.map_gov_action(&x.gov_action())),
                     anchor: Some(map_anchor(x.anchor())),
                 }
+            }
+
+            pub fn map_gov_action(
+                &self,
+                x: &pallas_traverse::MultiEraGovAction,
+            ) -> u5c::GovernanceAction {
+                use pallas_traverse::MultiEraGovActionKind;
+
+                let script_hash = |x: Option<&pallas_primitives::conway::ScriptHash>| {
+                    x.map(|x| x.to_vec()).unwrap_or_default().into()
+                };
+
+                let inner = match x.kind() {
+                    MultiEraGovActionKind::ParameterChange(gov_id, params, script) => {
+                        u5c::governance_action::GovernanceAction::ParameterChangeAction(
+                            u5c::ParameterChangeAction {
+                                gov_action_id: self.map_gov_action_id(&gov_id.cloned()),
+                                protocol_param_update: Some(self.map_pparams_update(&params)),
+                                policy_hash: script_hash(script),
+                            },
+                        )
+                    }
+                    MultiEraGovActionKind::HardForkInitiation(gov_id, version) => {
+                        u5c::governance_action::GovernanceAction::HardForkInitiationAction(
+                            u5c::HardForkInitiationAction {
+                                gov_action_id: self.map_gov_action_id(&gov_id.cloned()),
+                                protocol_version: Some(u5c::ProtocolVersion {
+                                    major: version.0 as u32,
+                                    minor: version.1 as u32,
+                                }),
+                            },
+                        )
+                    }
+                    MultiEraGovActionKind::TreasuryWithdrawals(withdrawals, script) => {
+                        u5c::governance_action::GovernanceAction::TreasuryWithdrawalsAction(
+                            u5c::TreasuryWithdrawalsAction {
+                                withdrawals: withdrawals
+                                    .iter()
+                                    .map(|(k, v)| u5c::WithdrawalAmount {
+                                        reward_account: k.to_vec().into(),
+                                        coin: u64_to_bigint(*v),
+                                    })
+                                    .collect(),
+                                policy_hash: script_hash(script),
+                            },
+                        )
+                    }
+                    MultiEraGovActionKind::NoConfidence(gov_id) => {
+                        u5c::governance_action::GovernanceAction::NoConfidenceAction(
+                            u5c::NoConfidenceAction {
+                                gov_action_id: self.map_gov_action_id(&gov_id.cloned()),
+                            },
+                        )
+                    }
+                    MultiEraGovActionKind::UpdateCommittee(gov_id, remove, add, threshold) => {
+                        u5c::governance_action::GovernanceAction::UpdateCommitteeAction(
+                            u5c::UpdateCommitteeAction {
+                                gov_action_id: self.map_gov_action_id(&gov_id.cloned()),
+                                remove_committee_credentials: remove
+                                    .iter()
+                                    .map(|x| self.map_stake_credential(x))
+                                    .collect(),
+                                new_committee_credentials: add
+                                    .iter()
+                                    .map(|(cred, epoch)| u5c::NewCommitteeCredentials {
+                                        committee_cold_credential: Some(
+                                            self.map_stake_credential(cred),
+                                        ),
+                                        expires_epoch: *epoch as u32,
+                                    })
+                                    .collect(),
+                                new_committee_threshold: Some(rational_number_to_u5c(
+                                    threshold.clone(),
+                                )),
+                            },
+                        )
+                    }
+                    MultiEraGovActionKind::NewConstitution(gov_id, constitution) => {
+                        u5c::governance_action::GovernanceAction::NewConstitutionAction(
+                            u5c::NewConstitutionAction {
+                                gov_action_id: self.map_gov_action_id(&gov_id.cloned()),
+                                constitution: Some(u5c::Constitution {
+                                    anchor: Some(map_anchor(&constitution.anchor)),
+                                    hash: script_hash(constitution.guardrail_script.as_ref()),
+                                }),
+                            },
+                        )
+                    }
+                    MultiEraGovActionKind::Information => information_action(),
+                    _ => unimplemented!("map_gov_action has no arm for this governance action"),
+                };
+
+                u5c::GovernanceAction {
+                    governance_action: Some(inner),
+                }
+            }
+
+            #[deprecated(since = "1.6.0", note = "use Mapper::map_gov_action")]
+            pub fn map_conway_gov_action(
+                &self,
+                x: &pallas_primitives::conway::GovAction,
+            ) -> u5c::GovernanceAction {
+                self.map_gov_action(&pallas_traverse::MultiEraGovAction::from_conway(x))
             }
 
             pub fn map_metadatum(x: &pallas_primitives::alonzo::Metadatum) -> u5c::Metadatum {
@@ -903,6 +1027,142 @@ macro_rules! impl_cardano_mapper_shared {
             }
         }
 
+        #[cfg(all(test, feature = "unstable"))]
+        mod gov_tests {
+            use super::*;
+
+            use super::cert_tests::{key_credential, NoLedger};
+            use pallas_primitives::conway;
+            use pretty_assertions::assert_eq;
+            use std::collections::BTreeMap;
+
+            #[test]
+            fn a_conway_action_of_each_kind_maps_to_its_member() {
+                let id = conway::GovActionId {
+                    transaction_id: [0x11; 32].into(),
+                    action_index: 3,
+                };
+                let mapped_id = Some(u5c::GovernanceActionId {
+                    transaction_id: [0x11; 32].to_vec().into(),
+                    governance_action_index: 3,
+                });
+                let policy = [0x44; 28];
+                let threshold = pallas_primitives::RationalNumber {
+                    numerator: 2,
+                    denominator: 3,
+                };
+                let anchor = conway::Anchor {
+                    url: "https://example.invalid/constitution".into(),
+                    content_hash: [0x55; 32].into(),
+                };
+
+                // {3: 0}, a zero max transaction size.
+                let update = crate::testing::conway_update(&[0xa1, 0x03, 0x00]);
+                let mapped_update = ParamUpdate {
+                    max_tx_size: update_scalar(Some(0)),
+                    ..Default::default()
+                };
+
+                use u5c::governance_action::GovernanceAction as A;
+                let cases = vec![
+                    (
+                        conway::GovAction::ParameterChange(
+                            Some(id.clone()),
+                            Box::new(update),
+                            Some(policy.into()),
+                        ),
+                        A::ParameterChangeAction(u5c::ParameterChangeAction {
+                            gov_action_id: mapped_id.clone(),
+                            protocol_param_update: Some(mapped_update),
+                            policy_hash: policy.to_vec().into(),
+                        }),
+                    ),
+                    (
+                        conway::GovAction::HardForkInitiation(None, (10, 2)),
+                        A::HardForkInitiationAction(u5c::HardForkInitiationAction {
+                            gov_action_id: None,
+                            protocol_version: Some(u5c::ProtocolVersion {
+                                major: 10,
+                                minor: 2,
+                            }),
+                        }),
+                    ),
+                    (
+                        conway::GovAction::TreasuryWithdrawals(
+                            BTreeMap::from([(vec![0xe0; 29].into(), 7)]),
+                            None,
+                        ),
+                        A::TreasuryWithdrawalsAction(u5c::TreasuryWithdrawalsAction {
+                            withdrawals: vec![u5c::WithdrawalAmount {
+                                reward_account: vec![0xe0; 29].into(),
+                                coin: u64_to_bigint(7),
+                            }],
+                            policy_hash: Default::default(),
+                        }),
+                    ),
+                    (
+                        conway::GovAction::NoConfidence(Some(id.clone())),
+                        A::NoConfidenceAction(u5c::NoConfidenceAction {
+                            gov_action_id: mapped_id.clone(),
+                        }),
+                    ),
+                    (
+                        conway::GovAction::UpdateCommittee(
+                            None,
+                            vec![conway::StakeCredential::AddrKeyhash([0x01; 28].into())].into(),
+                            BTreeMap::from([(
+                                conway::StakeCredential::AddrKeyhash([0x02; 28].into()),
+                                90,
+                            )]),
+                            threshold,
+                        ),
+                        A::UpdateCommitteeAction(u5c::UpdateCommitteeAction {
+                            gov_action_id: None,
+                            remove_committee_credentials: vec![key_credential([0x01; 28])],
+                            new_committee_credentials: vec![u5c::NewCommitteeCredentials {
+                                committee_cold_credential: Some(key_credential([0x02; 28])),
+                                expires_epoch: 90,
+                            }],
+                            new_committee_threshold: Some(u5c::RationalNumber {
+                                numerator: 2,
+                                denominator: 3,
+                            }),
+                        }),
+                    ),
+                    (
+                        conway::GovAction::NewConstitution(
+                            Some(id),
+                            conway::Constitution {
+                                anchor,
+                                guardrail_script: Some(policy.into()),
+                            },
+                        ),
+                        A::NewConstitutionAction(u5c::NewConstitutionAction {
+                            gov_action_id: mapped_id,
+                            constitution: Some(u5c::Constitution {
+                                anchor: Some(u5c::Anchor {
+                                    url: "https://example.invalid/constitution".into(),
+                                    content_hash: [0x55; 32].to_vec().into(),
+                                }),
+                                hash: policy.to_vec().into(),
+                            }),
+                        }),
+                    ),
+                ];
+
+                for (action, expected) in cases {
+                    assert_eq!(
+                        Mapper::new(NoLedger)
+                            .map_gov_action(&pallas_traverse::MultiEraGovAction::from_conway(
+                                &action
+                            ))
+                            .governance_action,
+                        Some(expected)
+                    );
+                }
+            }
+        }
+
         // ---- certificates ----------------------------------------------------
 
         impl<C: $crate::LedgerContext> Mapper<C> {
@@ -918,7 +1178,7 @@ macro_rules! impl_cardano_mapper_shared {
                     certificate: inner,
                     redeemer: tx
                         .find_certificate_redeemer(order)
-                        .map(|r| self.map_redeemer(&r)),
+                        .map(|r| self.map_tx_redeemer(&r, tx)),
                 }
             }
 
@@ -1129,42 +1389,6 @@ macro_rules! impl_cardano_mapper_shared {
                 let inner = self.map_cert_kind(&x.kind()?);
                 Some(self.certificate(inner, tx, order))
             }
-
-            #[deprecated(
-                since = "1.5.0",
-                note = "use Mapper::map_cert or Mapper::map_cert_kind"
-            )]
-            pub fn map_alonzo_compatible_cert(
-                &self,
-                x: &pallas_primitives::alonzo::Certificate,
-                tx: &pallas_traverse::MultiEraTx,
-                order: u32,
-            ) -> u5c::Certificate {
-                let cert = pallas_traverse::MultiEraCert::AlonzoCompatible(Box::new(
-                    std::borrow::Cow::Borrowed(x),
-                ));
-
-                self.map_cert(&cert, tx, order)
-                    .expect("an Alonzo compatible certificate is always applicable")
-            }
-
-            #[deprecated(
-                since = "1.5.0",
-                note = "use Mapper::map_cert or Mapper::map_cert_kind"
-            )]
-            pub fn map_conway_cert(
-                &self,
-                x: &pallas_primitives::conway::Certificate,
-                tx: &pallas_traverse::MultiEraTx,
-                order: u32,
-            ) -> u5c::Certificate {
-                let cert = pallas_traverse::MultiEraCert::Conway(Box::new(
-                    std::borrow::Cow::Borrowed(x),
-                ));
-
-                self.map_cert(&cert, tx, order)
-                    .expect("a Conway certificate is always applicable")
-            }
         }
 
         #[cfg(test)]
@@ -1178,7 +1402,7 @@ macro_rules! impl_cardano_mapper_shared {
             use std::collections::BTreeMap;
 
             #[derive(Clone)]
-            struct NoLedger;
+            pub(super) struct NoLedger;
 
             impl $crate::LedgerContext for NoLedger {
                 fn get_utxos(&self, _refs: &[$crate::TxoRef]) -> Option<$crate::UtxoMap> {
@@ -1190,8 +1414,8 @@ macro_rules! impl_cardano_mapper_shared {
                 }
             }
 
-            const CREDENTIAL: [u8; 28] = [0x01; 28];
-            const POOL: [u8; 28] = [0x02; 28];
+            pub(super) const CREDENTIAL: [u8; 28] = [0x01; 28];
+            pub(super) const POOL: [u8; 28] = [0x02; 28];
             const OWNER: [u8; 28] = [0x04; 28];
             const VRF: [u8; 32] = [0x06; 32];
             const HOT: [u8; 28] = [0x07; 28];
@@ -1206,10 +1430,10 @@ macro_rules! impl_cardano_mapper_shared {
             const PLEDGE: u64 = 500;
             const COST: u64 = 340;
             const DEPOSIT: u64 = 5;
-            const EPOCH: u64 = 9;
+            pub(super) const EPOCH: u64 = 9;
             const REWARD: i64 = 7;
 
-            fn credential() -> conway::StakeCredential {
+            pub(super) fn credential() -> conway::StakeCredential {
                 conway::StakeCredential::AddrKeyhash(CREDENTIAL.into())
             }
 
@@ -1243,7 +1467,7 @@ macro_rules! impl_cardano_mapper_shared {
             }
 
             /// The u5c message for a credential holding the key hash given.
-            fn key_credential(hash: [u8; 28]) -> u5c::StakeCredential {
+            pub(super) fn key_credential(hash: [u8; 28]) -> u5c::StakeCredential {
                 u5c::StakeCredential {
                     stake_credential: Some(u5c::stake_credential::StakeCredential::AddrKeyHash(
                         hash.to_vec().into(),
@@ -1279,7 +1503,7 @@ macro_rules! impl_cardano_mapper_shared {
 
             /// A Conway transaction carrying the redeemers given and nothing
             /// else, to stand as the transaction a certificate is read against.
-            fn tx_with_redeemers(redeemers: Vec<conway::Redeemer>) -> conway::Tx<'static> {
+            pub(super) fn tx_with_redeemers(redeemers: Vec<conway::Redeemer>) -> conway::Tx<'static> {
                 let body = conway::TransactionBody {
                     inputs: Vec::new().into(),
                     outputs: Vec::new(),
@@ -1820,67 +2044,6 @@ macro_rules! impl_cardano_mapper_shared {
                     "position zero is indexed by no redeemer"
                 );
             }
-
-            #[test]
-            #[allow(deprecated)]
-            fn the_era_specific_mappers_map_through_the_certificate_view() {
-                let raw = tx_with_redeemers(vec![conway::Redeemer {
-                    tag: conway::RedeemerTag::Cert,
-                    index: 1,
-                    data: pallas_primitives::PlutusData::BoundedBytes(vec![0x0f].into()),
-                    ex_units: pallas_primitives::ExUnits {
-                        mem: 11,
-                        steps: 22,
-                    },
-                }]);
-                let tx = MultiEraTx::from_conway(&raw);
-                let mapper = Mapper::new(NoLedger);
-
-                let conway_certificate = conway::Certificate::StakeRegistration(credential());
-
-                assert_eq!(
-                    mapper.map_conway_cert(&conway_certificate, &tx, 0),
-                    u5c::Certificate {
-                        certificate: Some(
-                            u5c::certificate::Certificate::StakeRegistration(key_credential(
-                                CREDENTIAL
-                            ))
-                        ),
-                        redeemer: None,
-                    }
-                );
-                assert_eq!(
-                    mapper
-                        .map_conway_cert(&conway_certificate, &tx, 1)
-                        .redeemer
-                        .map(|r| r.index),
-                    Some(1),
-                    "position one is indexed by a certificate redeemer"
-                );
-
-                let alonzo_certificate = alonzo::Certificate::PoolRetirement(POOL.into(), EPOCH);
-
-                assert_eq!(
-                    mapper.map_alonzo_compatible_cert(&alonzo_certificate, &tx, 0),
-                    u5c::Certificate {
-                        certificate: Some(u5c::certificate::Certificate::PoolRetirement(
-                            u5c::PoolRetirementCert {
-                                pool_keyhash: POOL.to_vec().into(),
-                                epoch: EPOCH,
-                            }
-                        )),
-                        redeemer: None,
-                    }
-                );
-                assert_eq!(
-                    mapper
-                        .map_alonzo_compatible_cert(&alonzo_certificate, &tx, 1)
-                        .redeemer
-                        .map(|r| r.index),
-                    Some(1),
-                    "position one is indexed by a certificate redeemer"
-                );
-            }
         }
 
         #[cfg(test)]
@@ -2140,59 +2303,12 @@ macro_rules! impl_cardano_mapper_shared {
                         min_fee_script_ref_cost_per_byte: Some(rational_number_to_u5c(
                             params.minfee_refscript_cost_per_byte,
                         )),
-                        pool_voting_thresholds: Some(u5c::VotingThresholds {
-                            thresholds: vec![
-                                rational_number_to_u5c(
-                                    params.pool_voting_thresholds.motion_no_confidence,
-                                ),
-                                rational_number_to_u5c(
-                                    params.pool_voting_thresholds.committee_normal,
-                                ),
-                                rational_number_to_u5c(
-                                    params.pool_voting_thresholds.committee_no_confidence,
-                                ),
-                                rational_number_to_u5c(
-                                    params.pool_voting_thresholds.hard_fork_initiation,
-                                ),
-                                rational_number_to_u5c(
-                                    params.pool_voting_thresholds.security_voting_threshold,
-                                ),
-                            ],
-                        }),
-                        drep_voting_thresholds: Some(u5c::VotingThresholds {
-                            thresholds: vec![
-                                rational_number_to_u5c(
-                                    params.drep_voting_thresholds.motion_no_confidence,
-                                ),
-                                rational_number_to_u5c(
-                                    params.drep_voting_thresholds.committee_normal,
-                                ),
-                                rational_number_to_u5c(
-                                    params.drep_voting_thresholds.committee_no_confidence,
-                                ),
-                                rational_number_to_u5c(
-                                    params.drep_voting_thresholds.update_constitution,
-                                ),
-                                rational_number_to_u5c(
-                                    params.drep_voting_thresholds.hard_fork_initiation,
-                                ),
-                                rational_number_to_u5c(
-                                    params.drep_voting_thresholds.pp_network_group,
-                                ),
-                                rational_number_to_u5c(
-                                    params.drep_voting_thresholds.pp_economic_group,
-                                ),
-                                rational_number_to_u5c(
-                                    params.drep_voting_thresholds.pp_technical_group,
-                                ),
-                                rational_number_to_u5c(
-                                    params.drep_voting_thresholds.pp_governance_group,
-                                ),
-                                rational_number_to_u5c(
-                                    params.drep_voting_thresholds.treasury_withdrawal,
-                                ),
-                            ],
-                        }),
+                        pool_voting_thresholds: Some(pool_voting_thresholds_to_u5c(
+                            params.pool_voting_thresholds,
+                        )),
+                        drep_voting_thresholds: Some(drep_voting_thresholds_to_u5c(
+                            params.drep_voting_thresholds,
+                        )),
                         min_committee_size: params.min_committee_size as u32,
                         committee_term_limit: params.committee_term_limit,
                         governance_action_validity_period: params.governance_action_validity_period,
@@ -2221,88 +2337,80 @@ macro_rules! impl_cardano_mapper_shared {
                 }
             }
 
+            #[deprecated(since = "1.6.0", note = "use Mapper::map_pparams_update")]
             pub fn map_conway_pparams_update(
                 &self,
                 x: &pallas_primitives::conway::ProtocolParamUpdate,
-            ) -> u5c::PParams {
-                u5c::PParams {
-                    coins_per_utxo_byte: x.ada_per_utxo_byte.and_then(u64_to_bigint),
-                    max_tx_size: x.max_transaction_size.unwrap_or_default(),
-                    min_fee_coefficient: x.minfee_a.and_then(u64_to_bigint),
-                    min_fee_constant: x.minfee_b.and_then(u64_to_bigint),
-                    max_block_body_size: x.max_block_body_size.unwrap_or_default(),
-                    max_block_header_size: x.max_block_header_size.unwrap_or_default(),
-                    stake_key_deposit: x.key_deposit.and_then(u64_to_bigint),
-                    pool_deposit: x.pool_deposit.and_then(u64_to_bigint),
-                    pool_retirement_epoch_bound: x.maximum_epoch.unwrap_or_default(),
-                    desired_number_of_pools: x.desired_number_of_stake_pools.unwrap_or_default(),
-                    pool_influence: x.pool_pledge_influence.clone().map(rational_number_to_u5c),
-                    monetary_expansion: x.expansion_rate.clone().map(rational_number_to_u5c),
-                    treasury_expansion: x.treasury_growth_rate.clone().map(rational_number_to_u5c),
-                    min_pool_cost: x.min_pool_cost.and_then(u64_to_bigint),
-                    protocol_version: None,
-                    max_value_size: x.max_value_size.unwrap_or_default(),
-                    collateral_percentage: x.collateral_percentage.unwrap_or_default(),
-                    max_collateral_inputs: x.max_collateral_inputs.unwrap_or_default(),
-                    cost_models: x.cost_models_for_script_languages.clone().map(|cm| {
+            ) -> ParamUpdate {
+                self.map_pparams_update(&pallas_traverse::MultiEraParamUpdate::Conway(
+                    Box::new(std::borrow::Cow::Borrowed(x)),
+                ))
+            }
+
+            pub fn map_pparams_update(
+                &self,
+                x: &pallas_traverse::MultiEraParamUpdate,
+            ) -> ParamUpdate {
+                ParamUpdate {
+                    coins_per_utxo_byte: x.ada_per_utxo_byte().and_then(u64_to_bigint),
+                    max_tx_size: update_scalar(x.max_transaction_size()),
+                    min_fee_coefficient: x.minfee_a().and_then(u64_to_bigint),
+                    min_fee_constant: x.minfee_b().and_then(u64_to_bigint),
+                    max_block_body_size: update_scalar(x.max_block_body_size()),
+                    max_block_header_size: update_scalar(x.max_block_header_size()),
+                    stake_key_deposit: x.key_deposit().and_then(u64_to_bigint),
+                    pool_deposit: x.pool_deposit().and_then(u64_to_bigint),
+                    pool_retirement_epoch_bound: update_scalar(x.maximum_epoch()),
+                    desired_number_of_pools: update_scalar(x.desired_number_of_stake_pools()),
+                    pool_influence: x.pool_pledge_influence().map(rational_number_to_u5c),
+                    monetary_expansion: x.expansion_rate().map(rational_number_to_u5c),
+                    treasury_expansion: x.treasury_growth_rate().map(rational_number_to_u5c),
+                    min_pool_cost: x.min_pool_cost().and_then(u64_to_bigint),
+                    max_value_size: update_scalar(x.max_value_size()),
+                    collateral_percentage: update_scalar(x.collateral_percentage()),
+                    max_collateral_inputs: update_scalar(x.max_collateral_inputs()),
+                    cost_models: x.cost_models_for_script_languages().map(|cm| {
                         u5c::CostModels {
                             plutus_v1: cm.plutus_v1.map(|values| u5c::CostModel { values }),
                             plutus_v2: cm.plutus_v2.map(|values| u5c::CostModel { values }),
                             plutus_v3: cm.plutus_v3.map(|values| u5c::CostModel { values }),
-                            ..Default::default()
+                            plutus_v4: cm.plutus_v4.map(|values| u5c::CostModel { values }),
                         }
                     }),
-                    prices: x.execution_costs.clone().map(|p| u5c::ExPrices {
+                    prices: x.execution_costs().map(|p| u5c::ExPrices {
                         memory: Some(rational_number_to_u5c(p.mem_price)),
                         steps: Some(rational_number_to_u5c(p.step_price)),
                     }),
-                    max_execution_units_per_transaction: x.max_tx_ex_units.map(|u| u5c::ExUnits {
-                        memory: u.mem,
-                        steps: u.steps,
+                    max_execution_units_per_transaction: x.max_tx_ex_units().map(|u| {
+                        u5c::ExUnits {
+                            memory: u.mem,
+                            steps: u.steps,
+                        }
                     }),
-                    max_execution_units_per_block: x.max_block_ex_units.map(|u| u5c::ExUnits {
+                    max_execution_units_per_block: x.max_block_ex_units().map(|u| u5c::ExUnits {
                         memory: u.mem,
                         steps: u.steps,
                     }),
                     min_fee_script_ref_cost_per_byte: x
-                        .minfee_refscript_cost_per_byte
-                        .clone()
+                        .minfee_refscript_cost_per_byte()
                         .map(rational_number_to_u5c),
-                    pool_voting_thresholds: x.pool_voting_thresholds.clone().map(|t| {
-                        u5c::VotingThresholds {
-                            thresholds: vec![
-                                rational_number_to_u5c(t.motion_no_confidence),
-                                rational_number_to_u5c(t.committee_normal),
-                                rational_number_to_u5c(t.committee_no_confidence),
-                                rational_number_to_u5c(t.hard_fork_initiation),
-                                rational_number_to_u5c(t.security_voting_threshold),
-                            ],
-                        }
-                    }),
-                    drep_voting_thresholds: x.drep_voting_thresholds.clone().map(|t| {
-                        u5c::VotingThresholds {
-                            thresholds: vec![
-                                rational_number_to_u5c(t.motion_no_confidence),
-                                rational_number_to_u5c(t.committee_normal),
-                                rational_number_to_u5c(t.committee_no_confidence),
-                                rational_number_to_u5c(t.update_constitution),
-                                rational_number_to_u5c(t.hard_fork_initiation),
-                                rational_number_to_u5c(t.pp_network_group),
-                                rational_number_to_u5c(t.pp_economic_group),
-                                rational_number_to_u5c(t.pp_technical_group),
-                                rational_number_to_u5c(t.pp_governance_group),
-                                rational_number_to_u5c(t.treasury_withdrawal),
-                            ],
-                        }
-                    }),
-                    min_committee_size: x.min_committee_size.unwrap_or_default() as u32,
-                    committee_term_limit: x.committee_term_limit.unwrap_or_default(),
-                    governance_action_validity_period: x
-                        .governance_action_validity_period
-                        .unwrap_or_default(),
-                    governance_action_deposit: x.governance_action_deposit.and_then(u64_to_bigint),
-                    drep_deposit: x.drep_deposit.and_then(u64_to_bigint),
-                    drep_inactivity_period: x.drep_inactivity_period.unwrap_or_default(),
+                    pool_voting_thresholds: x
+                        .pool_voting_thresholds()
+                        .map(pool_voting_thresholds_to_u5c),
+                    drep_voting_thresholds: x
+                        .drep_voting_thresholds()
+                        .map(drep_voting_thresholds_to_u5c),
+                    min_committee_size: update_scalar(x.min_committee_size().map(|x| x as u32)),
+                    committee_term_limit: update_scalar(x.committee_term_limit()),
+                    governance_action_validity_period: update_scalar(
+                        x.governance_action_validity_period(),
+                    ),
+                    governance_action_deposit: x
+                        .governance_action_deposit()
+                        .and_then(u64_to_bigint),
+                    drep_deposit: x.drep_deposit().and_then(u64_to_bigint),
+                    drep_inactivity_period: update_scalar(x.drep_inactivity_period()),
+                    ..Default::default()
                 }
             }
         }
