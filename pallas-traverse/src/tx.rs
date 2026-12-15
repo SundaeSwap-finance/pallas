@@ -1510,6 +1510,52 @@ mod tests {
         );
     }
 
+    #[test]
+    fn each_transaction_reports_the_required_top_level_guards_of_its_own_body() {
+        let cbor = testing::dijkstra_block_tx(
+            &testing::minimal_body(),
+            &testing::empty_witness_set(),
+            None,
+            true,
+        );
+        let tx = MultiEraTx::decode_for_era(Era::Dijkstra, &cbor).unwrap();
+        assert_eq!(
+            tx.required_top_level_guards(),
+            None,
+            "a body without key 24 reports no guards"
+        );
+
+        let sub = testing::sub_body_with_required_top_level_guard((1, &[0xa2; 28]), Some(42));
+        let cbor = testing::dijkstra_block_tx(
+            &testing::body_with_required_top_level_guard((0, &[0xa1; 28]), None, &[&sub]),
+            &testing::empty_witness_set(),
+            None,
+            true,
+        );
+        let tx = MultiEraTx::decode_for_era(Era::Dijkstra, &cbor).unwrap();
+        assert_eq!(
+            tx.required_top_level_guards().cloned(),
+            Some(dijkstra::RequiredTopLevelGuards::from([(
+                dijkstra::StakeCredential::AddrKeyhash(Hash::new([0xa1; 28])),
+                pallas_codec::utils::Nullable::Null,
+            )])),
+            "the transaction reports key 24 of its own body"
+        );
+
+        let subs = tx.sub_transactions();
+        let sub = subs.first().expect("body key 23 holds one sub transaction");
+        assert_eq!(
+            sub.required_top_level_guards().cloned(),
+            Some(dijkstra::RequiredTopLevelGuards::from([(
+                dijkstra::StakeCredential::ScriptHash(Hash::new([0xa2; 28])),
+                pallas_codec::utils::Nullable::Some(dijkstra::PlutusData::BigInt(
+                    pallas_primitives::BigInt::Int(42.into())
+                )),
+            )])),
+            "the sub transaction reports key 24 of the sub body, not of the body carrying it"
+        );
+    }
+
     /// Keys 7, 11, 21 and 22 of a transaction and whether it has auxiliary data.
     type HashesAndTreasury = (
         Option<Vec<u8>>,
