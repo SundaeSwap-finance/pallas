@@ -510,6 +510,42 @@ mod tests {
         models.into()
     }
 
+    fn devnet_injected_array(language: &str) -> Vec<i64> {
+        let value = test_data_json("devnet")["extraConfig"]["costModels"][language].clone();
+
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn the_models_by_language_are_the_devnet_genesis_arrays() {
+        let models = load_test_data_config("devnet").cost_models;
+        let values = |language| models.get(&language).cloned().map(Vec::<i64>::from);
+
+        assert_eq!(
+            values(Language::PlutusV1),
+            Some(devnet_injected_array("PlutusV1"))
+        );
+        assert_eq!(
+            values(Language::PlutusV2),
+            Some(devnet_injected_array("PlutusV2"))
+        );
+        assert_eq!(models.len(), 2);
+    }
+
+    #[test]
+    fn the_alonzo_cost_models_hold_the_plutus_v1_array_alone() {
+        let models: pallas_primitives::alonzo::CostModels =
+            load_test_data_config("devnet").cost_models.into();
+
+        assert_eq!(
+            models,
+            BTreeMap::from([(
+                pallas_primitives::alonzo::Language::PlutusV1,
+                devnet_injected_array("PlutusV1")
+            )])
+        );
+    }
+
     #[test]
     fn a_genesis_naming_no_later_language_gains_none() {
         for network in ["mainnet", "preview", "devnet"] {
