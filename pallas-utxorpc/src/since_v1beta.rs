@@ -1,4 +1,4 @@
-/// Emits parts of the v1beta `Mapper<C>`.
+/// Emits the parts of `Mapper<C>` that v1beta and the schemas after it share.
 macro_rules! impl_cardano_mapper_since_v1beta {
     () => {
         /// The u5c member of an information action, which this schema holds as an empty message.

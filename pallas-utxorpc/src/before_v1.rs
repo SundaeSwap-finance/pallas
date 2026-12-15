@@ -1,4 +1,4 @@
-/// Emits parts of `Mapper<C>` that v1alpha and v1beta share.
+/// Emits the parts of `Mapper<C>` that only the schemas before v1 keep.
 macro_rules! impl_cardano_mapper_before_v1 {
     () => {
         /// The message this schema maps a protocol parameter update to.
@@ -20,6 +20,11 @@ macro_rules! impl_cardano_mapper_before_v1 {
         /// The schema's integer for a Plutus integer, cut to its low 64 bits.
         fn map_plutus_int(n: i128) -> u5c::big_int::BigInt {
             u5c::big_int::BigInt::Int(n as i64)
+        }
+
+        /// The schema's metadatum member for a metadata integer, cut to its low 64 bits.
+        fn map_metadatum_int(n: i128) -> Option<u5c::metadatum::Metadatum> {
+            Some(u5c::metadatum::Metadatum::Int(n as i64))
         }
 
         /// Returns the mapped block unchanged, as this schema has no Leios field.
@@ -65,6 +70,12 @@ macro_rules! impl_cardano_mapper_before_v1 {
             _: Option<&pallas_primitives::dijkstra::BlsKey>,
         ) -> Option<u5c::certificate::Certificate> {
             cert
+        }
+
+        /// The fields a sub transaction shares, which this schema defines on the transaction itself.
+        #[cfg(all(test, feature = "unstable"))]
+        fn common(tx: &u5c::Tx) -> &u5c::Tx {
+            tx
         }
 
         /// Returns the redeemer's own encoding, which is the original CBOR this schema maps for it.
@@ -230,6 +241,48 @@ macro_rules! impl_cardano_mapper_before_v1 {
 
                 assert_eq!(map(1 << 63), Int(i64::MIN));
                 assert_eq!(map(-(1 << 63) - 1), Int(i64::MAX));
+            }
+
+            #[test]
+            fn a_metadata_integer_beyond_i64_keeps_its_low_64_bits() {
+                use u5c::metadatum::Metadatum::Int;
+
+                let map = |n: i128| {
+                    let x = alonzo::Metadatum::Int(pallas_primitives::Int::try_from(n).unwrap());
+                    Mapper::<NoLedger>::map_metadatum(&x).metadatum
+                };
+
+                assert_eq!(map(i64::MAX.into()), Some(Int(i64::MAX)));
+                assert_eq!(map(i64::MIN.into()), Some(Int(i64::MIN)));
+                assert_eq!(map(1 << 63), Some(Int(i64::MIN)));
+                assert_eq!(map(-(1 << 63) - 1), Some(Int(i64::MAX)));
+                assert_eq!(map((1 << 64) - 1), Some(Int(-1)));
+                assert_eq!(map(-(1 << 64)), Some(Int(0)));
+            }
+
+            #[test]
+            #[cfg(feature = "unstable")]
+            fn withdrawals_map_in_the_byte_order_of_their_reward_accounts() {
+                use crate::testing::{
+                    conway_tx_with_key_and_script_withdrawals, KEY_REWARD_ACCOUNT,
+                    SCRIPT_REWARD_ACCOUNT,
+                };
+
+                let mapped =
+                    Mapper::new(NoLedger).map_tx(&conway_tx_with_key_and_script_withdrawals());
+                let withdrawals: Vec<_> = mapped
+                    .withdrawals
+                    .iter()
+                    .map(|x| (x.reward_account.to_vec(), x.redeemer.is_some()))
+                    .collect();
+
+                assert_eq!(
+                    withdrawals,
+                    vec![
+                        (KEY_REWARD_ACCOUNT.to_vec(), true),
+                        (SCRIPT_REWARD_ACCOUNT.to_vec(), false),
+                    ]
+                );
             }
 
             #[cfg(feature = "unstable")]
