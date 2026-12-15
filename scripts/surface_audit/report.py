@@ -62,7 +62,7 @@ def render_markdown(report: AuditReport, *, max_chars: int | None = None) -> str
     elif report.has_stable_default:
         headline = "**Additive stable default-feature Rust API changes detected.**"
     else:
-        headline = "**No stable default-feature Rust API changes**; surface impact is scoped to feature-gated or experimental APIs."
+        headline = "**No stable default-feature Rust API changes**; surface impact is scoped to feature-gated, experimental, wire, or Cargo contracts."
 
     wt_note = " *(+ working tree)*" if report.working_tree else ""
     crates_md = ", ".join(f"`{c}`" for c in report.audited_crates) if report.audited_crates else "_none_"
@@ -91,6 +91,17 @@ def render_markdown(report: AuditReport, *, max_chars: int | None = None) -> str
             ("2b. Experimental (`pallas-network2`) API", *b2b),
         ]
 
+    rows.append(
+        ("3. Wire / CBOR / Protocol Contracts", "Changed", f"{len(report.wire_findings)} wire/codec file(s) modified")
+        if report.wire_findings
+        else ("3. Wire / CBOR / Protocol Contracts", "None", "No wire/CBOR/protocol codec files touched")
+    )
+    rows.append(
+        ("4. Cargo / Packaging Contracts", "Changed", f"{len(report.cargo_findings)} Cargo contract change(s)")
+        if report.cargo_findings
+        else ("4. Cargo / Packaging Contracts", "None", "No feature/dependency/MSRV/patch changes")
+    )
+
     lines = [
         COMMENT_MARKER,
         "## Public Surface Audit",
@@ -112,6 +123,18 @@ def render_markdown(report: AuditReport, *, max_chars: int | None = None) -> str
     if report.has_experimental:
         lines.extend(_render_api_bucket_md("2b. Experimental (`pallas-network2`) — Default Features", report.experimental_default_api))
         lines.extend(_render_api_bucket_md("2b. Experimental (`pallas-network2`) — Feature-Gated Delta", report.experimental_feature_api))
+
+    if report.wire_findings:
+        lines.extend(["### 3. Wire / CBOR / Protocol Contracts", ""])
+        for wf in report.wire_findings:
+            sigs = ", ".join(f"`{s}`" for s in wf.signals)
+            lines.append(f"- `{wf.path}` ({wf.category}; +{wf.added_lines}/-{wf.removed_lines} code lines; {sigs})")
+        lines.append("")
+
+    if report.cargo_findings:
+        lines.extend(["### 4. Cargo / Packaging Contracts", ""])
+        lines.extend(f"- `{cf.manifest}` (`{cf.kind}`): {cf.detail}" for cf in report.cargo_findings)
+        lines.append("")
 
     if report.notes:
         lines.extend(["### Notes", "", *(f"- {note}" for note in report.notes), ""])

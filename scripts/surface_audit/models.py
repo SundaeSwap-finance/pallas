@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 EXIT_OK = 0
@@ -62,6 +62,22 @@ class ApiDiff:
         }
 
 
+@dataclass(frozen=True)
+class WireFinding:
+    path: str
+    category: str
+    signals: list[str]
+    added_lines: int
+    removed_lines: int
+
+
+@dataclass(frozen=True)
+class CargoFinding:
+    manifest: str
+    kind: str
+    detail: str
+
+
 @dataclass
 class AuditReport:
     base_ref: str
@@ -77,6 +93,8 @@ class AuditReport:
     stable_feature_api: dict[str, ApiDiff]
     experimental_default_api: dict[str, ApiDiff]
     experimental_feature_api: dict[str, ApiDiff]
+    wire_findings: list[WireFinding]
+    cargo_findings: list[CargoFinding]
     notes: list[str] = field(default_factory=list)
 
     @property
@@ -103,7 +121,13 @@ class AuditReport:
 
     @property
     def has_any_surface_change(self) -> bool:
-        return self.has_stable_default or self.has_feature_gated or self.has_experimental
+        return (
+            self.has_stable_default
+            or self.has_feature_gated
+            or self.has_experimental
+            or bool(self.wire_findings)
+            or bool(self.cargo_findings)
+        )
 
     def recommended_labels(self) -> list[str]:
         labels: list[str] = []
@@ -115,6 +139,10 @@ class AuditReport:
             labels.append("surface:unstable-api")
         if self.has_experimental:
             labels.append("surface:experimental-api")
+        if self.wire_findings:
+            labels.append("surface:wire")
+        if self.cargo_findings:
+            labels.append("surface:cargo")
         return labels or ["surface:internal-only"]
 
     def to_dict(self) -> dict[str, Any]:
@@ -137,6 +165,8 @@ class AuditReport:
                 "stable_default_additive": self.has_stable_additive,
                 "feature_gated_changed": self.has_feature_gated,
                 "experimental_changed": self.has_experimental,
+                "wire_changed": bool(self.wire_findings),
+                "cargo_changed": bool(self.cargo_findings),
                 "recommended_labels": self.recommended_labels(),
             },
             "buckets": {
@@ -144,6 +174,8 @@ class AuditReport:
                 "stable_feature_api": _non_empty(self.stable_feature_api),
                 "experimental_default_api": _non_empty(self.experimental_default_api),
                 "experimental_feature_api": _non_empty(self.experimental_feature_api),
+                "wire_findings": [asdict(f) for f in self.wire_findings],
+                "cargo_findings": [asdict(f) for f in self.cargo_findings],
             },
             "notes": self.notes,
         }

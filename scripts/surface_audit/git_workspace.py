@@ -10,7 +10,7 @@ import subprocess
 import tomllib
 from typing import Any, Iterator
 
-from .models import AuditToolError, CrateInfo, UMBRELLA_CRATE
+from .models import AuditToolError, CargoFinding, CrateInfo, UMBRELLA_CRATE
 
 TEST_ONLY_PATH_RE = re.compile(
     r"(?:^|/)(?:tests|benches|examples|test_data)/|(?:^|/)tests\.rs$|\.md$"
@@ -198,6 +198,7 @@ def compute_affected_crates(
     touched_files: list[str],
     base_crates: dict[str, CrateInfo],
     head_crates: dict[str, CrateInfo],
+    cargo_findings: list[CargoFinding],
     *,
     direct_only: bool = False,
 ) -> list[str]:
@@ -209,11 +210,13 @@ def compute_affected_crates(
         key=lambda item: len(item[0]),
         reverse=True,
     )
+    cargo_manifests = {f.manifest for f in cargo_findings}
 
     directly_touched: set[str] = set()
     for path in touched_files:
         if path == "Cargo.toml":
-            directly_touched.update(published_libs)
+            if "Cargo.toml" in cargo_manifests:
+                directly_touched.update(published_libs)
             continue
         for prefix, crate_name in dir_to_crate:
             if not path.startswith(prefix):
@@ -221,6 +224,8 @@ def compute_affected_crates(
             rel_inside = path[len(prefix) :]
             if TEST_ONLY_PATH_RE.search(rel_inside):
                 break
+            if rel_inside == "Cargo.toml" and path not in cargo_manifests:
+                break  # Dev-dependency or metadata-only edit.
             if crate_name in published_libs:
                 directly_touched.add(crate_name)
             break
