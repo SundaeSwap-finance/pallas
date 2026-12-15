@@ -457,4 +457,34 @@ mod tests {
             assert_eq!(v16, &table.values[&PROTOCOL_V15], "{name}");
         }
     }
+
+    /// CBOR of the proposal a Leios testnet relay accepted at version 16.
+    #[cfg(feature = "unstable")]
+    const ACCEPTED_PROPOSAL: &[u8] =
+        include_bytes!("../../../../test_data/leios-rc-2026w49/handshake-propose.cbor");
+
+    #[cfg(feature = "unstable")]
+    #[test]
+    fn a_v11_proposal_is_the_one_a_leios_relay_accepted() {
+        use crate::protocol::handshake::Message;
+
+        let proposal = Message::Propose(VersionTable::v11_and_above_with_query(164, false));
+        assert_eq!(minicbor::to_vec(proposal).unwrap(), ACCEPTED_PROPOSAL);
+    }
+
+    #[cfg(feature = "unstable")]
+    #[test]
+    fn every_table_writes_v16_data_as_the_relay_accepted_it() {
+        let v16_data = &ACCEPTED_PROPOSAL[ACCEPTED_PROPOSAL.len() - 6..];
+        for table in [
+            VersionTable::v7_and_above_with_query(164, false),
+            VersionTable::v11_and_above_with_query(164, false),
+            VersionTable::v15_and_above_with_query(164, false),
+        ] {
+            assert_eq!(
+                minicbor::to_vec(&table.values[&PROTOCOL_V16]).unwrap(),
+                v16_data
+            );
+        }
+    }
 }
