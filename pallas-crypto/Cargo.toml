@@ -23,8 +23,14 @@ pallas-codec.workspace = true
 rand = { workspace = true, optional = true }
 rand_chacha = { version = "0.10", optional = true }
 serde_with = { workspace = true, optional = true }
-ed25519-dalek = { version = "2", features = ["serde"], optional = true }
+ed25519-dalek = { version = "3", features = ["serde"], optional = true }
 zeroize = { version = "1.8.1", optional = true }
+
+# secp256k1 dependencies
+secp256k1 = { version = "0.33", optional = true }
+
+# bls12-381 dependencies
+blst = { version = "0.3.17", optional = true }
 
 [dev-dependencies]
 criterion = "0.8"
@@ -40,6 +46,9 @@ default = ["ed25519-dalek"]
 sk_clone_enabled = []
 kes = ["rand", "rand_chacha", "serde_with", "ed25519-dalek", "zeroize"]
 relaxed = []
+secp256k1 = ["dep:secp256k1"]
+bls12-381 = ["dep:blst"]
+bls12-381-portable = ["bls12-381", "blst/portable"]
 
 [[bench]]
 harness = false
