@@ -86,6 +86,8 @@ jobs:
         run: cargo test -p pallas-crypto --features bls12-381
       - name: Test bls12-381-portable feature
         run: cargo test -p pallas-crypto --features bls12-381-portable
+      - name: Test unstable validate feature
+        run: cargo test -p pallas-validate --features unstable
 
   features:
     name: Features (${{ matrix.flags }})
