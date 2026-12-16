@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::ops::Deref;
 
 use crate::{
@@ -17,9 +18,9 @@ use pallas_primitives::{
     Fragment, NonEmptySet, PositiveCoin,
     conway::{
         DatumOption, ExUnits as PallasExUnits, NativeScript, NetworkId, NonZeroInt, PlutusData,
-        PlutusScript, PostAlonzoTransactionOutput, Redeemer, RedeemerTag,
-        ScriptRef as PallasScript, TransactionBody, TransactionInput, TransactionOutput, Tx, Value,
-        WitnessSet,
+        PlutusScript, PostAlonzoTransactionOutput, RedeemerTag, Redeemers, RedeemersKey,
+        RedeemersValue, ScriptRef as PallasScript, TransactionBody, TransactionInput,
+        TransactionOutput, Tx, Value, WitnessSet,
     },
 };
 use pallas_traverse::ComputeHash;
@@ -173,7 +174,7 @@ impl BuildConway for StagingTransaction {
 
         mint_policies.sort_unstable_by_key(|x| *x);
 
-        let mut redeemers = vec![];
+        let mut redeemers = BTreeMap::new();
 
         if let Some(rdmrs) = self.redeemers {
             for (purpose, (pd, ex_units)) in rdmrs.deref().iter() {
@@ -199,12 +200,13 @@ impl BuildConway for StagingTransaction {
                             .ok_or(TxBuilderError::RedeemerTargetMissing)?
                             as u32;
 
-                        redeemers.push(Redeemer {
-                            tag: RedeemerTag::Spend,
-                            index,
-                            data,
-                            ex_units,
-                        })
+                        redeemers.insert(
+                            RedeemersKey {
+                                tag: RedeemerTag::Spend,
+                                index,
+                            },
+                            RedeemersValue { data, ex_units },
+                        );
                     }
                     RedeemerPurpose::Mint(pid) => {
                         let index = mint_policies
@@ -213,18 +215,20 @@ impl BuildConway for StagingTransaction {
                             .ok_or(TxBuilderError::RedeemerTargetMissing)?
                             as u32;
 
-                        redeemers.push(Redeemer {
-                            tag: RedeemerTag::Mint,
-                            index,
-                            data,
-                            ex_units,
-                        })
+                        redeemers.insert(
+                            RedeemersKey {
+                                tag: RedeemerTag::Mint,
+                                index,
+                            },
+                            RedeemersValue { data, ex_units },
+                        );
                     } // todo!("reward and cert redeemers not yet supported"), // TODO
                 }
             }
         };
 
-        let witness_set_redeemers = pallas_primitives::conway::Redeemers::List(redeemers.clone());
+        let has_redeemers = !redeemers.is_empty();
+        let witness_set_redeemers = Redeemers::from(redeemers);
         let witness_set_datums = if !plutus_data.is_empty() {
             Some(KeepRaw::from(
                 NonEmptySet::from_vec(plutus_data.clone().into_iter().map(KeepRaw::from).collect())
@@ -278,10 +282,10 @@ impl BuildConway for StagingTransaction {
                 plutus_v2_script: NonEmptySet::from_vec(plutus_v2_script),
                 plutus_v3_script: NonEmptySet::from_vec(plutus_v3_script),
                 plutus_data: witness_set_datums,
-                redeemer: if redeemers.is_empty() {
-                    None
-                } else {
+                redeemer: if has_redeemers {
                     Some(witness_set_redeemers.into())
+                } else {
+                    None
                 },
             }
             .into(),
