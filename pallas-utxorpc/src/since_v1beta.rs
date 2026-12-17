@@ -36,7 +36,7 @@ macro_rules! impl_cardano_mapper_since_v1beta {
                         original_cbor: Some(x.raw_cbor().to_vec().into()),
                     },
                     babbage::DatumOption::Hash(x) => {
-                        let witnessed = tx.and_then(|tx| tx.find_plutus_data(&x));
+                        let witnessed = tx.and_then(|tx| find_witnessed_datum(tx, &x));
 
                         u5c::Datum {
                             hash: x.to_vec().into(),
