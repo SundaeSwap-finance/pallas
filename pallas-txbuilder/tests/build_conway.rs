@@ -260,8 +260,8 @@ fn remove_last_signature_clears_witness_set() {
 //
 // Mint and output-asset bundles encode through `BTreeMap`-backed `Multiasset`,
 // so their order is normalised and the output is deterministic regardless of
-// the order assets were added. Redeemers, datums, and scripts are collected in
-// `HashMap` iteration order and are *not* normalised — see the #[ignore]d test.
+// the order assets were added. Datums and scripts are collected in `HashMap`
+// iteration order and are *not* normalised. See the #[ignore]d test.
 
 #[test]
 fn multi_asset_output_is_deterministic() {
@@ -337,9 +337,9 @@ fn mint_is_deterministic() {
 /// encode to different bytes (and a different hash) from one build to the
 /// next. Each iteration builds the staging tx *fresh* (a fresh `HashMap` is
 /// seeded differently), which is exactly how callers hit this. Un-`ignore`
-/// this once datums/redeemers/scripts are sorted before encoding.
+/// this once datums and scripts are sorted before encoding.
 #[test]
-#[ignore = "datum/redeemer/script ordering is non-deterministic; fixed in a later PR"]
+#[ignore = "datum and script ordering is non-deterministic, fixed in a later PR"]
 fn multiple_datums_build_deterministically() {
     // Three distinct, valid PlutusData datums (bare CBOR integers).
     let build = || {
@@ -458,9 +458,7 @@ use pallas_txbuilder::{ExUnits, ScriptKind};
 /// `script_data_hash` the builder embeds must equal the value recomputed from
 /// the decoded witness set via `ScriptData::build_for`. This pins that the
 /// builder's hash is self-consistent with the redeemers/datums it actually
-/// wrote; it is *not* a cross-check against cardano-cli, since it reuses the
-/// builder's legacy list-form redeemer encoding (a Conway map-form tx hashes
-/// differently — see the `plutus_tx_emits_map_form_redeemers` #[ignore]d test).
+/// wrote.
 #[test]
 fn script_data_hash_matches_recomputation() {
     let cost_model: Vec<i64> = vec![1, 2, 3, 4];
@@ -799,9 +797,8 @@ fn reconstructs_real_native_mint_tx() {
 // supplied via a reference input (not attached), with a spend redeemer and a
 // mint (burn) redeemer. Cost models are intentionally omitted: this fixture is
 // used to cross-check the structural fields the builder *can* reproduce. The
-// two things it cannot — `total_collateral` and Conway map-form redeemers (and
-// therefore a matching `script_data_hash`) — are documented by the #[ignore]d
-// tests below.
+// one field it cannot, `total_collateral`, is documented by the #[ignore]d
+// test below.
 fn plutus_spend_burn() -> StagingTransaction {
     let spent_input = "3877ed7d4384f18810d87e81d00abd0d2e7ed9b8b52ad14243f1752a8208b574";
     let out_addr = "6044030baceca347fca524d7155a456cd81b834ca58ec325a2abbaad5d";
@@ -883,16 +880,12 @@ fn plutus_tx_sets_total_collateral() {
     );
 }
 
-/// BUG (documented, not yet fixed): the builder always encodes redeemers in the
-/// legacy *list* form ([conway.rs] `Redeemers::List(..)`), whereas Conway
-/// cardano-cli emits the *map* form. The two hash differently, so the builder's
-/// `script_data_hash` is incompatible with cardano-cli's. Un-`ignore` once the
-/// builder emits map-form redeemers.
 #[test]
-#[ignore = "redeemers are emitted as a list, not the Conway map form; fixed in a later PR"]
 fn plutus_tx_emits_map_form_redeemers() {
     use pallas_primitives::conway::Redeemers;
 
+    let real_bytes = hex::decode(include_str!("vectors/plutus_spend_burn.tx").trim()).unwrap();
+    let real = decode(&real_bytes);
     let built = plutus_spend_burn().build_conway_raw().unwrap();
     let got = decode(&built.tx_bytes.0);
 
@@ -902,5 +895,150 @@ fn plutus_tx_emits_map_form_redeemers() {
             Some(Redeemers::Map(_))
         ),
         "redeemers should be encoded as a Conway map"
+    );
+    assert_eq!(
+        got.transaction_witness_set.redeemer, real.transaction_witness_set.redeemer,
+        "redeemers should match the real transaction"
+    );
+}
+
+#[test]
+fn redeemers_index_sorted_inputs_and_mint_policies() {
+    use pallas_primitives::conway::{
+        ExUnits as PallasExUnits, PlutusData, RedeemerTag, Redeemers, RedeemersKey, RedeemersValue,
+    };
+
+    let second_input = Input::new(hash32(0xbb), 0);
+    let first_input = Input::new(hash32(0xaa), 0);
+    let second_policy = hash28(0xdd);
+    let first_policy = hash28(0xcc);
+
+    let built = StagingTransaction::new()
+        .input(second_input.clone())
+        .input(first_input.clone())
+        .output(Output::new(base_address(), 2_000_000))
+        .mint_asset(second_policy, b"B".to_vec(), 1)
+        .unwrap()
+        .mint_asset(first_policy, b"A".to_vec(), 1)
+        .unwrap()
+        .fee(200_000)
+        .add_spend_redeemer(
+            second_input,
+            vec![0x02],
+            Some(ExUnits {
+                mem: 200,
+                steps: 2_000,
+            }),
+        )
+        .add_spend_redeemer(
+            first_input,
+            vec![0x01],
+            Some(ExUnits {
+                mem: 100,
+                steps: 1_000,
+            }),
+        )
+        .add_mint_redeemer(
+            second_policy,
+            vec![0x04],
+            Some(ExUnits {
+                mem: 400,
+                steps: 4_000,
+            }),
+        )
+        .add_mint_redeemer(
+            first_policy,
+            vec![0x03],
+            Some(ExUnits {
+                mem: 300,
+                steps: 3_000,
+            }),
+        )
+        .build_conway_raw()
+        .unwrap();
+
+    let tx = decode(&built.tx_bytes.0);
+    let expected = BTreeMap::from([
+        (
+            RedeemersKey {
+                tag: RedeemerTag::Spend,
+                index: 0,
+            },
+            RedeemersValue {
+                data: PlutusData::decode_fragment(&[0x01]).unwrap(),
+                ex_units: PallasExUnits {
+                    mem: 100,
+                    steps: 1_000,
+                },
+            },
+        ),
+        (
+            RedeemersKey {
+                tag: RedeemerTag::Spend,
+                index: 1,
+            },
+            RedeemersValue {
+                data: PlutusData::decode_fragment(&[0x02]).unwrap(),
+                ex_units: PallasExUnits {
+                    mem: 200,
+                    steps: 2_000,
+                },
+            },
+        ),
+        (
+            RedeemersKey {
+                tag: RedeemerTag::Mint,
+                index: 0,
+            },
+            RedeemersValue {
+                data: PlutusData::decode_fragment(&[0x03]).unwrap(),
+                ex_units: PallasExUnits {
+                    mem: 300,
+                    steps: 3_000,
+                },
+            },
+        ),
+        (
+            RedeemersKey {
+                tag: RedeemerTag::Mint,
+                index: 1,
+            },
+            RedeemersValue {
+                data: PlutusData::decode_fragment(&[0x04]).unwrap(),
+                ex_units: PallasExUnits {
+                    mem: 400,
+                    steps: 4_000,
+                },
+            },
+        ),
+    ]);
+
+    assert_eq!(
+        tx.transaction_witness_set.redeemer.as_deref(),
+        Some(&Redeemers::Map(expected)),
+        "redeemer map keys should match sorted input and mint policy positions"
+    );
+}
+
+#[test]
+fn remove_last_redeemer_omits_witness_set_field() {
+    let input = Input::new(hash32(0), 0);
+    let built = minimal_tx()
+        .add_spend_redeemer(
+            input.clone(),
+            vec![0x01],
+            Some(ExUnits {
+                mem: 1_000,
+                steps: 500_000,
+            }),
+        )
+        .remove_spend_redeemer(input)
+        .build_conway_raw()
+        .unwrap();
+
+    let tx = decode(&built.tx_bytes.0);
+    assert!(
+        tx.transaction_witness_set.redeemer.is_none(),
+        "removing the only redeemer should omit the witness set field"
     );
 }
