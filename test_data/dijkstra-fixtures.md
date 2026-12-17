@@ -305,7 +305,7 @@ signature and the header hash.
 header hash `89602eddedd1d817053e4f850c58bf663ffecf5a75d1e8d9911fd3999ee4a8a5`,
 of a network whose nodes run the ouroboros-leios `rc-2026w42` release, with
 network magic 164 and system start 2026-10-18. The block was fetched over
-utxorpc `FetchBlock` and blake2b-256 of its header gives the hash above. The
+utxorpc `FetchBlock`, and blake2b-256 of its header gives the hash above. The
 file is the transaction's 3072 bytes exactly as the block holds them, in the
 four element `block_transaction` form, written as lowercase hex with no
 trailing newline.
