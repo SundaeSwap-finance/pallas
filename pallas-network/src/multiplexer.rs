@@ -1189,23 +1189,21 @@ mod tests {
 
     #[tokio::test]
     async fn message_stopping_inside_an_unfinished_item_waits_for_it() {
-        use crate::miniprotocols::handshake::{Message, n2n::VersionData};
+        use crate::miniprotocols::keepalive::Message;
 
-        // A proposal whose last version data has a field the decoder does not
-        // read, split before that field, then a second proposal.
-        let entry = [0x11, 0x85, 0x1a, 0x2d, 0x96, 0x4a, 0x09, 0xf4, 0x01, 0xf4];
-        let mut head = vec![0x82, 0x00, 0xa1];
-        head.extend(entry);
-        let mut second = head.clone();
-        second.push(0xf4);
+        // A keep-alive message whose array holds two trailing fields the
+        // decoder does not read, split before the last field, then a second
+        // keep-alive.
+        let head = vec![0x84, 0x00, 0x19, 0x00, 0x01, 0x00];
+        let second = vec![0x82, 0x00, 0x19, 0x00, 0x07];
 
         let (mut buf, into) = fed_buffer();
-        feed_segments(into, vec![head, vec![0xf4], second]);
+        feed_segments(into, vec![head, vec![0x00], second]);
 
-        for _ in 0..2 {
-            let msg = within_a_second(buf.recv_full_msg::<Message<VersionData>>()).await;
-            assert!(matches!(msg, Message::Propose(table) if table.values.contains_key(&17)));
-        }
+        let first = within_a_second(buf.recv_full_msg::<Message>()).await;
+        assert!(matches!(first, Message::KeepAlive(1)), "{first:?}");
+        let next = within_a_second(buf.recv_full_msg::<Message>()).await;
+        assert!(matches!(next, Message::KeepAlive(7)), "{next:?}");
     }
 
     #[tokio::test]
