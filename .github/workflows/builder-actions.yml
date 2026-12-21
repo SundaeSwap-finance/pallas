@@ -1,0 +1,62 @@
+name: Builder actions
+
+on:
+  push:
+    branches:
+      - leios-musashi
+      - "lq/candidate/leios-musashi/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUST_BACKTRACE: short
+  NODE_VERSION: 11.3.0
+
+jobs:
+  lint:
+    name: Format and lint of the builder actions
+    if: github.repository == 'SundaeSwap-finance/pallas'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: builder-actions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo +stable fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+  builder-actions:
+    name: Builder actions on protocol 12
+    if: github.repository == 'SundaeSwap-finance/pallas'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test the comparison
+        working-directory: builder-actions
+        run: cargo test --package builder-actions --package read-transactions
+      - name: Download cardano-node
+        run: |
+          mkdir "$RUNNER_TEMP/cardano-node"
+          curl --fail --location --retry 3 --silent --show-error \
+            --output "$RUNNER_TEMP/cardano-node.tar.gz" \
+            "https://github.com/IntersectMBO/cardano-node/releases/download/$NODE_VERSION/cardano-node-$NODE_VERSION-linux-amd64.tar.gz"
+          tar --extract --gzip --file "$RUNNER_TEMP/cardano-node.tar.gz" --directory "$RUNNER_TEMP/cardano-node"
+      - name: Check the actions on both trees
+        run: >-
+          cargo run --manifest-path builder-actions/Cargo.toml --package builder-actions --
+          "$RUNNER_TEMP/cardano-node/bin" "$RUNNER_TEMP/builder-actions"

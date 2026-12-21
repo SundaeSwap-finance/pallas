@@ -1,0 +1,12 @@
+[package]
+name = "read-transactions"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+builder-actions.workspace = true
+pallas.workspace = true
+hex.workspace = true
+serde_json.workspace = true
