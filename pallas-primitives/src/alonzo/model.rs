@@ -89,20 +89,12 @@ pub enum Value {
     Multiasset(Coin, Multiasset<Coin>),
 }
 
-#[cfg(not(feature = "unstable"))]
-codec_by_datatype! {
-    Value,
-    U8 | U16 | U32 | U64 => Coin,
-    (coin, multi => Multiasset)
-}
-
 /// Implements the codec of a value enum, reading its `Multiasset` variant from an array of either length form.
-#[cfg(feature = "unstable")]
 macro_rules! value_codec {
     ($name:ident) => {
-        impl<'b, C> pallas_codec::minicbor::Decode<'b, C> for $name {
+        impl<'__b, C> pallas_codec::minicbor::Decode<'__b, C> for $name {
             fn decode(
-                d: &mut pallas_codec::minicbor::Decoder<'b>,
+                d: &mut pallas_codec::minicbor::Decoder<'__b>,
                 ctx: &mut C,
             ) -> Result<Self, pallas_codec::minicbor::decode::Error> {
                 use pallas_codec::minicbor::data::Type;
@@ -144,10 +136,8 @@ macro_rules! value_codec {
         }
     };
 }
-#[cfg(feature = "unstable")]
 pub(crate) use value_codec;
 
-#[cfg(feature = "unstable")]
 value_codec!(Value);
 
 #[derive(Serialize, Deserialize, Encode, Decode, Debug, PartialEq, Eq, Clone)]
@@ -205,7 +195,7 @@ pub type Withdrawals = BTreeMap<RewardAccount, Coin>;
 
 pub type RequiredSigners = Vec<AddrKeyhash>;
 
-#[derive(Serialize, Deserialize, Debug, PartialEq, Eq, Clone, Encode, Decode)]
+#[derive(Serialize, Deserialize, Debug, PartialEq, Eq, Clone, Encode)]
 #[cbor(flat)]
 pub enum Certificate {
     #[n(0)]
@@ -246,6 +236,16 @@ pub enum Certificate {
     #[n(6)]
     MoveInstantaneousRewardsCert(#[n(0)] MoveInstantaneousReward),
 }
+
+crate::flat_enum::decode_flat_enum!(Certificate,
+    0 => StakeRegistration(credential),
+    1 => StakeDeregistration(credential),
+    2 => StakeDelegation(credential, pool),
+    3 => PoolRegistration { operator, vrf_keyhash, pledge, cost, margin, reward_account, pool_owners, relays, pool_metadata },
+    4 => PoolRetirement(pool, epoch),
+    5 => GenesisKeyDelegation(genesis, delegate, vrf),
+    6 => MoveInstantaneousRewardsCert(reward),
+);
 
 #[derive(Serialize, Deserialize, Encode, Decode, Debug, PartialEq, Eq, PartialOrd, Ord, Clone)]
 #[cbor(index_only)]
@@ -291,10 +291,7 @@ pub struct ProtocolParamUpdate {
     #[n(13)]
     pub extra_entropy: Option<Nonce>,
     #[n(14)]
-    #[cfg_attr(
-        feature = "unstable",
-        cbor(decode_with = "crate::protocol_version::decode_option")
-    )]
+    #[cbor(decode_with = "crate::protocol_version::decode_option")]
     pub protocol_version: Option<ProtocolVersion>,
     #[n(16)]
     pub min_pool_cost: Option<Coin>,
@@ -576,7 +573,6 @@ mod tests {
 
     type BlockWrapper<'b> = (u16, Block<'b>);
 
-    #[cfg(feature = "unstable")]
     #[test]
     fn a_native_script_reads_either_length_form() {
         let script = format!("8200581c{}", "11".repeat(28));
@@ -590,7 +586,6 @@ mod tests {
         ]);
     }
 
-    #[cfg(feature = "unstable")]
     #[test]
     fn a_native_script_with_extra_elements_reads_to_the_end_of_its_array() {
         for (bytes, expected) in [
@@ -724,6 +719,31 @@ mod tests {
             let data_bytes = hex::decode(data_hex).unwrap();
             let data = PlutusData::decode_fragment(&data_bytes).unwrap();
             assert_eq!(data.encode_fragment().unwrap(), data_bytes);
+        }
+    }
+
+    #[test]
+    fn certificates_read_either_length_form() {
+        let hash = format!("581c{}", "11".repeat(28));
+        let credential = format!("8200{hash}");
+        let vrf = "99".repeat(32);
+        let account = "77".repeat(28);
+        let delegate = "22".repeat(28);
+        let metadata = format!("8261615820{}", "55".repeat(32));
+        crate::flat_enum::assert_reads_either_length_form::<super::Certificate>(&[
+            format!("8200{credential}"),
+            format!("8201{credential}"),
+            format!("8302{credential}{hash}"),
+            format!("8a03{hash}5820{vrf}0001d81e820102581de0{account}81{hash}80{metadata}"),
+            format!("8304{hash}1903e8"),
+            format!("8405{hash}581c{delegate}5820{vrf}"),
+            "8206820007".to_string(),
+        ]);
+        for refused in ["8107", "9f07ff", "9f00ff"] {
+            assert!(
+                minicbor::decode::<super::Certificate>(&hex::decode(refused).unwrap()).is_err(),
+                "{refused} must be refused"
+            );
         }
     }
 }
