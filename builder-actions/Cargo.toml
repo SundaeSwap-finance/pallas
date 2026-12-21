@@ -1,0 +1,33 @@
+[package]
+name = "builder-actions"
+description = "Checks the actions a transaction builder performs through pallas against cardano-cli on a protocol 12 chain"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+# The pallas crates come from the checkout this directory is in.
+[workspace]
+resolver = "2"
+members = [
+  "cost-script",
+  "follow-chain",
+  "query-parameters",
+  "query-utxo",
+  "read-transactions",
+  "submit-transaction",
+]
+
+[workspace.dependencies]
+builder-actions = { path = "." }
+pallas = { path = "../pallas", features = ["phase2", "unstable"] }
+chrono = "0.4.41"
+hex = "0.4.3"
+serde = { version = "1.0.218", features = ["derive"] }
+serde_json = { version = "1.0.140", features = ["float_roundtrip"] }
+tokio = { version = "1.44", features = ["rt-multi-thread", "time"] }

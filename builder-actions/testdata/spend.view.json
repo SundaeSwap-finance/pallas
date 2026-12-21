@@ -1,0 +1,101 @@
+{
+    "account balance intervals": null,
+    "auxiliary scripts": null,
+    "certificates": null,
+    "collateral inputs": [
+        "988cbf4183ef28dbbffff8a2dc130c6530ee4e270a8cfdac78fb0c8b26d0b983#2"
+    ],
+    "currentTreasuryValue": null,
+    "datums": [],
+    "direct deposits": null,
+    "era": "Dijkstra",
+    "fee": "516 Lovelace",
+    "governance actions": [],
+    "guards": null,
+    "inputs": [
+        "988cbf4183ef28dbbffff8a2dc130c6530ee4e270a8cfdac78fb0c8b26d0b983#1"
+    ],
+    "metadata": null,
+    "mint": null,
+    "outputs": [
+        {
+            "address": "addr_test1vzmeznsfh2dua3c5ka02zukh6uee3ewlzdv68x2ea2xlqtc2k5255",
+            "address era": "Shelley",
+            "amount": {
+                "lovelace": 2000000
+            },
+            "datum": null,
+            "network": "Testnet",
+            "payment credential key hash": "b7914e09ba9bcec714b75ea172d7d73398e5df1359a39959ea8df02f",
+            "reference script": null,
+            "stake reference": null
+        },
+        {
+            "address": "addr_test1vzmeznsfh2dua3c5ka02zukh6uee3ewlzdv68x2ea2xlqtc2k5255",
+            "address era": "Shelley",
+            "amount": {
+                "lovelace": 3999484
+            },
+            "datum": null,
+            "network": "Testnet",
+            "payment credential key hash": "b7914e09ba9bcec714b75ea172d7d73398e5df1359a39959ea8df02f",
+            "reference script": null,
+            "stake reference": null
+        }
+    ],
+    "redeemers": [
+        {
+            "purpose": {
+                "spending script witnessed input": "988cbf4183ef28dbbffff8a2dc130c6530ee4e270a8cfdac78fb0c8b26d0b983#1"
+            },
+            "redeemer": {
+                "data": "I 9",
+                "execution units": {
+                    "memory": 500,
+                    "steps": 64100
+                }
+            }
+        }
+    ],
+    "reference inputs": [],
+    "required signers (payment key hashes needed for scripts)": null,
+    "required top-level guards": null,
+    "return collateral": {
+        "address": "addr_test1vzmeznsfh2dua3c5ka02zukh6uee3ewlzdv68x2ea2xlqtc2k5255",
+        "address era": "Shelley",
+        "amount": {
+            "lovelace": 19999226
+        },
+        "datum": null,
+        "network": "Testnet",
+        "payment credential key hash": "b7914e09ba9bcec714b75ea172d7d73398e5df1359a39959ea8df02f",
+        "reference script": null,
+        "stake reference": null
+    },
+    "scripts": [
+        {
+            "script data": {
+                "plutus version": "PlutusV3",
+                "script": "46450101002499",
+                "type": "plutus"
+            },
+            "script hash": "186e32faa80a26810392fda6d559c7ed4721a65ce1c9d4ef3e1c87b4"
+        }
+    ],
+    "starting account balance intervals": null,
+    "sub-transactions": null,
+    "total collateral": 774,
+    "treasuryDonation": 0,
+    "validity range": {
+        "lower bound": null,
+        "upper bound": null
+    },
+    "voters": {},
+    "withdrawals": null,
+    "witnesses": [
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"7c4502f54fd4ce182f61a7e65e5bf4fa0a9aa34ad47752ec2d83d7f76a02963b\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"9928f00cf72b740a2fcccf7f2910837d35bf916fe6c311d3118de14c56d4ab3faaf62b78f33bd20ab8293a5a47782f1c03d0798fc48a3997e4b25df04c1d4401\")"
+        }
+    ]
+}

@@ -1,0 +1,135 @@
+{
+    "account balance intervals": null,
+    "auxiliary scripts": null,
+    "certificates": null,
+    "collateral inputs": [],
+    "currentTreasuryValue": null,
+    "datums": [],
+    "direct deposits": null,
+    "era": "Dijkstra",
+    "fee": "743 Lovelace",
+    "governance actions": [],
+    "guards": [
+        {
+            "keyHash": "388c95cf623faf5cb5cc912d8aaee932ecbd983bc1d78bc90863a764"
+        }
+    ],
+    "inputs": [
+        "fe9350d3ab44b3ea0fb0a1fe8932ec3937fdb91a8aacbda07d4913b9845a2fec#0"
+    ],
+    "metadata": null,
+    "mint": null,
+    "outputs": [
+        {
+            "address": "addr_test1vquge9w0vgl67h94ejgjmz4wayewe0vc80qa0z7fpp36weqhyssh5",
+            "address era": "Shelley",
+            "amount": {
+                "lovelace": 4000000
+            },
+            "datum": null,
+            "network": "Testnet",
+            "payment credential key hash": "388c95cf623faf5cb5cc912d8aaee932ecbd983bc1d78bc90863a764",
+            "reference script": null,
+            "stake reference": null
+        },
+        {
+            "address": "addr_test1vquge9w0vgl67h94ejgjmz4wayewe0vc80qa0z7fpp36weqhyssh5",
+            "address era": "Shelley",
+            "amount": {
+                "lovelace": 14999998999257
+            },
+            "datum": null,
+            "network": "Testnet",
+            "payment credential key hash": "388c95cf623faf5cb5cc912d8aaee932ecbd983bc1d78bc90863a764",
+            "reference script": null,
+            "stake reference": null
+        }
+    ],
+    "redeemers": [],
+    "reference inputs": [],
+    "required signers (payment key hashes needed for scripts)": [
+        "388c95cf623faf5cb5cc912d8aaee932ecbd983bc1d78bc90863a764"
+    ],
+    "required top-level guards": null,
+    "return collateral": null,
+    "scripts": [],
+    "starting account balance intervals": null,
+    "sub-transactions": [
+        {
+            "account balance intervals": null,
+            "auxiliary scripts": null,
+            "certificates": null,
+            "currentTreasuryValue": null,
+            "datums": [],
+            "direct deposits": null,
+            "era": "Dijkstra",
+            "governance actions": [],
+            "guards": [
+                {
+                    "keyHash": "290941729a85f096e0e079bb1989cac3fec75599ff4e6de52d27748d"
+                }
+            ],
+            "id": "881812743b8e5fc487e6241395938356f7f1ecc37a5d468b26e479517f3d07bc",
+            "inputs": [
+                "fdeba70738ff820beb090ea30160505069b61c49e37bded743cb50552438871b#0"
+            ],
+            "metadata": null,
+            "mint": null,
+            "outputs": [
+                {
+                    "address": "addr_test1vq5sjstjn2zlp9hqupumkxvfetpla364n8l5um0995nhfrgx074r9",
+                    "address era": "Shelley",
+                    "amount": {
+                        "lovelace": 15000003000000
+                    },
+                    "datum": null,
+                    "network": "Testnet",
+                    "payment credential key hash": "290941729a85f096e0e079bb1989cac3fec75599ff4e6de52d27748d",
+                    "reference script": null,
+                    "stake reference": null
+                }
+            ],
+            "redeemers": [],
+            "reference inputs": [],
+            "required signers (payment key hashes needed for scripts)": [
+                "290941729a85f096e0e079bb1989cac3fec75599ff4e6de52d27748d"
+            ],
+            "required top-level guards": [
+                {
+                    "credential": {
+                        "keyHash": "388c95cf623faf5cb5cc912d8aaee932ecbd983bc1d78bc90863a764"
+                    },
+                    "datum": null
+                }
+            ],
+            "scripts": [],
+            "treasuryDonation": 0,
+            "validity range": {
+                "lower bound": null,
+                "upper bound": null
+            },
+            "voters": {},
+            "withdrawals": null,
+            "witnesses": [
+                {
+                    "key": "VKey (VerKeyEd25519DSIGN \"3641dd6b2083e4fe374611f57033fb3b105db3d1dcca69206af3cc6cf6ad7a58\")",
+                    "signature": "SignedDSIGN (SigEd25519DSIGN \"8aae0236a8ac23770f7b46787fac997f7048d26c551cdfb7effa58fad502af3f77ad224ddc225fa89eb96c782a5f96e7c80288938e7875d66c643300288f6c0d\")"
+                }
+            ]
+        }
+    ],
+    "total collateral": null,
+    "treasuryDonation": 0,
+    "validity range": {
+        "lower bound": null,
+        "upper bound": null
+    },
+    "voters": {},
+    "withdrawals": null,
+    "witnesses": [
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"18fd1efa28a6a1667626b1bad6390d86bd91efcca61a227828093bfb801b644e\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"5b4b006b15e0d2feaee17fcf64930dacf0d47f6ece2e026e62e3eb0bf28c6f112fd91174ce2f2e6cd806b6ee8d7610185a81d8e8166c75f3c10189cdf036430a\")"
+        }
+    ]
+}
