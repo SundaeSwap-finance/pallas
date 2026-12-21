@@ -1,0 +1,215 @@
+//! Built-in function runtime table and execution context seam.
+//!
+//! Each [`DefaultFunction`] maps to one [`BuiltinFn`] entry in [`BUILTIN_TABLE`]
+//! indexed by its 7-bit flat tag (`DefaultFunction::tag`).
+
+mod basic;
+mod crypto;
+
+use crate::uplc::DefaultFunction;
+use crate::uplc::cost::{BuiltinCosts, CostModel, ExBudget, SemanticsVariant};
+
+use super::collections;
+use super::{BudgetTracker, CekValue, MachineError};
+
+/// Execution context passed to every built-in function implementation.
+pub struct BuiltinContext<'a> {
+    costs: &'a CostModel,
+    budget: &'a mut BudgetTracker,
+    logs: &'a mut Vec<String>,
+}
+
+impl<'a> BuiltinContext<'a> {
+    pub(super) fn new(
+        costs: &'a CostModel,
+        budget: &'a mut BudgetTracker,
+        logs: &'a mut Vec<String>,
+    ) -> Self {
+        Self {
+            costs,
+            budget,
+            logs,
+        }
+    }
+
+    /// Returns the built-in costing table.
+    pub fn builtin_costs(&self) -> &'a BuiltinCosts {
+        &self.costs.builtins
+    }
+
+    /// Returns the active built-in semantics variant.
+    pub fn semantics(&self) -> SemanticsVariant {
+        self.costs.semantics
+    }
+
+    /// Returns the active cost model.
+    pub fn cost_model(&self) -> &'a CostModel {
+        self.costs
+    }
+
+    /// Charges `cost` against the remaining execution budget, returning
+    /// [`MachineError::OutOfBudget`] if either counter drops below zero.
+    pub fn spend(&mut self, cost: ExBudget) -> Result<(), MachineError> {
+        self.budget.spend(cost)
+    }
+
+    #[inline]
+    pub(super) fn restricting_remaining(&self) -> Option<(i128, i128)> {
+        self.budget.restricting_remaining()
+    }
+
+    /// Appends a message to the script's trace log.
+    pub fn log(&mut self, message: impl Into<String>) {
+        self.logs.push(message.into());
+    }
+}
+
+/// Signature of a built-in function implementation registered in [`BUILTIN_TABLE`].
+///
+/// Invoked only once the builtin has received its exact `force_count()` forces
+/// and `arity()` value arguments in application order.
+pub type BuiltinFn = fn(&mut BuiltinContext<'_>, Vec<CekValue>) -> Result<CekValue, MachineError>;
+
+/// Dispatch table of built-in functions indexed by `DefaultFunction::tag()`.
+pub type BuiltinTable = [BuiltinFn; DefaultFunction::ALL.len()];
+
+fn unimplemented_builtin<const TAG: u8>(
+    _ctx: &mut BuiltinContext<'_>,
+    _args: Vec<CekValue>,
+) -> Result<CekValue, MachineError> {
+    let fun = DefaultFunction::try_from(TAG).expect("valid DefaultFunction tag");
+    Err(MachineError::BuiltinNotImplemented(fun))
+}
+
+/// Default built-in function dispatch table indexed by `DefaultFunction::tag()`.
+pub const BUILTIN_TABLE: BuiltinTable = [
+    // Batch 1: Integers (0..=9)
+    basic::add_integer,
+    basic::subtract_integer,
+    basic::multiply_integer,
+    basic::divide_integer,
+    basic::quotient_integer,
+    basic::remainder_integer,
+    basic::mod_integer,
+    basic::equals_integer,
+    basic::less_than_integer,
+    basic::less_than_equals_integer,
+    // Batch 1: Bytestrings (10..=17)
+    basic::append_bytestring,
+    basic::cons_bytestring,
+    basic::slice_bytestring,
+    basic::length_of_bytestring,
+    basic::index_bytestring,
+    basic::equals_bytestring,
+    basic::less_than_bytestring,
+    basic::less_than_equals_bytestring,
+    // Batch 1: Cryptography and hashes (18..=21)
+    crypto::sha2_256,
+    crypto::sha3_256,
+    crypto::blake2b_256,
+    crypto::verify_ed25519_signature,
+    // Batch 1: Strings (22..=25)
+    basic::append_string,
+    basic::equals_string,
+    basic::encode_utf8,
+    basic::decode_utf8,
+    // Batch 1: Bool, Unit, Tracing (26..=28)
+    basic::if_then_else,
+    basic::choose_unit,
+    basic::trace,
+    // Batch 1: Pairs (29..=30)
+    collections::fst_pair,
+    collections::snd_pair,
+    // Batch 1: Lists (31..=35)
+    collections::choose_list,
+    collections::mk_cons,
+    collections::head_list,
+    collections::tail_list,
+    collections::null_list,
+    // Batch 1: Data (36..=50)
+    collections::choose_data,
+    collections::constr_data,
+    collections::map_data,
+    collections::list_data,
+    collections::i_data,
+    collections::b_data,
+    collections::un_constr_data,
+    collections::un_map_data,
+    collections::un_list_data,
+    collections::un_i_data,
+    collections::un_b_data,
+    collections::equals_data,
+    collections::mk_pair_data,
+    collections::mk_nil_data,
+    collections::mk_nil_pair_data,
+    // Batch 2 (51)
+    collections::serialise_data,
+    // Batch 3: Secp256k1 (52..=53)
+    crypto::verify_ecdsa_secp256k1_signature,
+    crypto::verify_schnorr_secp256k1_signature,
+    // Batch 4: BLS12-381 G1 (54..=60)
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G1Add as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G1Neg as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G1ScalarMul as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G1Equal as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G1Compress as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G1Uncompress as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G1HashToGroup as u8 }>,
+    // Batch 4: BLS12-381 G2 (61..=67)
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G2Add as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G2Neg as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G2ScalarMul as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G2Equal as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G2Compress as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G2Uncompress as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G2HashToGroup as u8 }>,
+    // Batch 4: BLS12-381 Pairing (68..=70)
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381MillerLoop as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381MulMlResult as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381FinalVerify as u8 }>,
+    // Batch 4: Additional hashes and conversions (71..=74)
+    crypto::keccak_256,
+    crypto::blake2b_224,
+    unimplemented_builtin::<{ DefaultFunction::IntegerToByteString as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::ByteStringToInteger as u8 }>,
+    // Batch 5: Logical, bitwise, and RIPEMD-160 (75..=86)
+    unimplemented_builtin::<{ DefaultFunction::AndByteString as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::OrByteString as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::XorByteString as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::ComplementByteString as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::ReadBit as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::WriteBits as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::ReplicateByte as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::ShiftByteString as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::RotateByteString as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::CountSetBits as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::FindFirstSetBit as u8 }>,
+    crypto::ripemd_160,
+    // Batch 6: ExpMod, DropList, Arrays, BLS MSM, Values (87..=100)
+    unimplemented_builtin::<{ DefaultFunction::ExpModInteger as u8 }>,
+    collections::drop_list,
+    collections::length_of_array,
+    collections::list_to_array,
+    collections::index_array,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G1MultiScalarMul as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::Bls12_381G2MultiScalarMul as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::InsertCoin as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::LookupCoin as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::UnionValue as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::ValueContains as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::ValueData as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::UnValueData as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::ScaleValue as u8 }>,
+    // Batch 7: MultiIndexArray and Value policy operations (101..=105)
+    collections::multi_index_array,
+    unimplemented_builtin::<{ DefaultFunction::Policies as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::AssetCount as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::KeepPolicies as u8 }>,
+    unimplemented_builtin::<{ DefaultFunction::DropPolicies as u8 }>,
+];
+
+/// Looks up the runtime function for `fun` in [`BUILTIN_TABLE`].
+#[inline]
+pub const fn lookup_builtin(fun: DefaultFunction) -> BuiltinFn {
+    BUILTIN_TABLE[fun.tag() as usize]
+}
