@@ -16,6 +16,7 @@ use pallas_traverse::{Era, MultiEraTx};
 use pallas_validate::{
     phase2::{
         error::Error,
+        evaluate_tx,
         script_context::{DataLookupTable, ResolvedInput, SlotConfig},
         tx::{eval_redeemer, eval_redeemer_with_costs, eval_tx},
     },
@@ -389,6 +390,30 @@ fn eval_tx_requires_cost_model_only_for_used_languages() {
             steps: 6_218_182,
         }
     );
+}
+
+#[test]
+fn evaluate_tx_runs_plutus_v3_at_protocol_12() {
+    let (tx_cbor, utxos) = conway4_fixture();
+    let tx = MultiEraTx::decode(&tx_cbor).unwrap();
+    let pparams = conway_pparams(
+        (12, 0),
+        CostModels {
+            plutus_v1: None,
+            plutus_v2: None,
+            plutus_v3: Some(CONWAY_V3_COST_MODEL.to_vec()),
+            unknown: BTreeMap::new(),
+        },
+        ExUnits {
+            mem: 14_000_000,
+            steps: 10_000_000_000,
+        },
+    );
+
+    let report = evaluate_tx(&tx, &pparams, &utxos, &SlotConfig::default()).unwrap();
+
+    assert_eq!(report.len(), 1);
+    assert!(report[0].success, "{report:#?}");
 }
 
 #[test]

@@ -42,7 +42,7 @@ pub enum ScopeCheckMode {
 /// on-chain Plutus script.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum DecodeError {
-    /// The protocol major version is outside the supported Conway range (`9`, `10`, `11`).
+    /// The protocol major version is outside the supported range (`9` to `12`).
     #[error("unsupported protocol version: {0}")]
     UnsupportedProtocol(ProtocolVersion),
 
@@ -196,8 +196,7 @@ struct LedgerPolicy {
 }
 
 /// Decodes an on-chain CBOR-wrapped Plutus script under the rules of
-/// `PlutusLedgerApi.Common.SerialisedScript` for Conway protocol majors
-/// `9`, `10`, and `11`.
+/// `PlutusLedgerApi.Common.SerialisedScript` for protocol majors `9` to `12`.
 ///
 /// Expects a definite-length CBOR byte string holding a flat-encoded UPLC
 /// program. Indefinite-length byte strings are rejected. Trailing bytes after
@@ -207,7 +206,7 @@ pub fn decode_script(
     language: Language,
     protocol: ProtocolVersion,
 ) -> Result<Program, DecodeError> {
-    ensure_conway(protocol)?;
+    ensure_supported(protocol)?;
 
     let mut decoder = minicbor::Decoder::new(cbor);
     match decoder.datatype() {
@@ -234,14 +233,14 @@ pub fn decode_script(
     Ok(program)
 }
 
-/// Decodes a flat-encoded UPLC program under the Conway availability and ledger
-/// rules for `(language, protocol)` (protocol majors `9`, `10`, and `11`).
+/// Decodes a flat-encoded UPLC program under the availability and ledger
+/// rules for `(language, protocol)` (protocol majors `9` to `12`).
 pub fn decode_program(
     flat: &[u8],
     language: Language,
     protocol: ProtocolVersion,
 ) -> Result<Program, DecodeError> {
-    ensure_conway(protocol)?;
+    ensure_supported(protocol)?;
     decode_program_inner(flat, Some(LedgerPolicy { language, protocol }))
 }
 
@@ -299,8 +298,8 @@ pub fn check_scope(term: &Term, mode: ScopeCheckMode) -> Result<(), DecodeError>
     Ok(())
 }
 
-fn ensure_conway(protocol: ProtocolVersion) -> Result<(), DecodeError> {
-    if matches!(protocol.major, 9..=11) {
+fn ensure_supported(protocol: ProtocolVersion) -> Result<(), DecodeError> {
+    if matches!(protocol.major, 9..=12) {
         Ok(())
     } else {
         Err(DecodeError::UnsupportedProtocol(protocol))
@@ -330,13 +329,13 @@ fn is_builtin_available(
     let tag = fun.tag();
     match (language, protocol.major) {
         (Language::V1, 9 | 10) => tag <= 50,
-        (Language::V1, 11) => tag <= 100,
+        (Language::V1, 11 | 12) => tag <= 100,
         (Language::V2, 9) => tag <= 53,
         (Language::V2, 10) => tag <= 53 || (73..=74).contains(&tag),
-        (Language::V2, 11) => tag <= 100,
+        (Language::V2, 11 | 12) => tag <= 100,
         (Language::V3, 9) => tag <= 74,
         (Language::V3, 10) => tag <= 86,
-        (Language::V3, 11) => tag <= 100,
+        (Language::V3, 11 | 12) => tag <= 100,
         _ => false,
     }
 }

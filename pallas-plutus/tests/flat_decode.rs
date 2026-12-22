@@ -348,7 +348,7 @@ fn unsupported_protocol_versions_return_error() {
     let flat = simple_error_program((1, 0, 0));
     let cbor = wrap_cbor_bytes(&flat);
 
-    for major in [0, 5, 7, 8, 12, 13, 99] {
+    for major in [0, 5, 7, 8, 13, 99] {
         let pv = ProtocolVersion::new(major, 0);
         for lang in [Language::V1, Language::V2, Language::V3] {
             assert_eq!(
@@ -362,8 +362,8 @@ fn unsupported_protocol_versions_return_error() {
         }
     }
 
-    // Non-zero minor versions within Conway majors 9..=11 are accepted.
-    for major in [9, 10, 11] {
+    // Non-zero minor versions within majors 9..=12 are accepted.
+    for major in [9, 10, 11, 12] {
         assert!(decode_program(&flat, Language::V3, ProtocolVersion::new(major, 2)).is_ok());
     }
 }

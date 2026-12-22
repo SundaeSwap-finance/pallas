@@ -143,7 +143,7 @@ fn v3_deposit_context_protocol_reaches_script_execution() {
         Certificate::Reg(credential.clone(), 2000000),
         Certificate::UnReg(credential, 2000000),
     ] {
-        for protocol in [9, 10, 11] {
+        for protocol in [9, 10, 12] {
             let ScriptContext::V3 { tx_info, .. } = context(cert.clone()) else {
                 unreachable!()
             };
