@@ -1,0 +1,104 @@
+{
+    "address": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "coin": {
+        "int": "5000000"
+    },
+    "assets": [
+        {
+            "policyId": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqg==",
+            "assets": [
+                {
+                    "outputCoin": {
+                        "int": "3"
+                    }
+                },
+                {
+                    "name": "dG9rZW4=",
+                    "outputCoin": {
+                        "bigUInt": "gAAAAAAAA+c="
+                    }
+                }
+            ]
+        },
+        {
+            "policyId": "u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7uw==",
+            "assets": [
+                {
+                    "name": "dG9rZW4=",
+                    "outputCoin": {
+                        "int": "4"
+                    }
+                }
+            ]
+        }
+    ],
+    "datum": {
+        "hash": "zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMw=",
+        "payload": {
+            "constr": {
+                "tag": 121,
+                "fields": [
+                    {
+                        "bigInt": {
+                            "int": "42"
+                        }
+                    },
+                    {
+                        "bigInt": {
+                            "int": "-9223372036854775803"
+                        }
+                    },
+                    {
+                        "bigInt": {
+                            "int": "9223372036854775803"
+                        }
+                    },
+                    {
+                        "bigInt": {
+                            "bigUInt": "QAAAAAAAAAAA"
+                        }
+                    },
+                    {
+                        "boundedBytes": "AP8="
+                    },
+                    {
+                        "array": {
+                            "items": [
+                                {
+                                    "bigInt": {
+                                        "int": "1"
+                                    }
+                                },
+                                {
+                                    "bigInt": {
+                                        "int": "2"
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    {
+                        "map": {
+                            "pairs": [
+                                {
+                                    "key": {
+                                        "bigInt": {
+                                            "int": "1"
+                                        }
+                                    },
+                                    "value": {
+                                        "boundedBytes": "qg=="
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        },
+        "originalCbor": "2HmfGCobgAAAAAAAAAU7gAAAAAAAAATCSUAAAAAAAAAAAEIA/58BAv+hAUGq/w=="
+    },
+    "script": {
+        "plutusV3": "RQEBACSZ"
+    }
+}

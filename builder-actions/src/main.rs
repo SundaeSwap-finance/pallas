@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use builder_actions::build::build;
 use builder_actions::chain::Chain;
 use builder_actions::outcome::{IntoStop, Outcome, Stop};
-use builder_actions::summary::{ACTIONS, Action, Results, TreeOutcomes};
+use builder_actions::summary::{ACTIONS, Action, EARLIER_SCHEMAS, Results, TreeOutcomes};
 use builder_actions::trees::{self, Trees};
 
 const UPSTREAM_URL: &str = "https://github.com/txpipe/pallas.git";
@@ -126,17 +126,19 @@ fn check_tree(
 
     let source = tree.join("builder-actions");
     let builds = ACTIONS.map(|action| build(action.package, &source));
+    let earlier_schemas = build(EARLIER_SCHEMAS.package, &source);
     let chain = LocalChain::start(programs, &directory)?;
+    let run = |action: &Action, build: &Result<PathBuf, Stop>| {
+        build
+            .clone()
+            .and_then(|program| run_action(action, &program, &chain, &directory))
+            .unwrap_or_else(|stop| Outcome::from(Err(stop)))
+    };
 
     Ok(TreeOutcomes {
         tree: name.to_string(),
-        outcomes: std::array::from_fn(|index| {
-            let outcome = match &builds[index] {
-                Ok(program) => run_action(&ACTIONS[index], program, &chain, &directory),
-                Err(stop) => Err(stop.clone()),
-            };
-            outcome.unwrap_or_else(|stop| Outcome::from(Err(stop)))
-        }),
+        outcomes: std::array::from_fn(|index| run(&ACTIONS[index], &builds[index])),
+        earlier_schemas: run(&EARLIER_SCHEMAS, &earlier_schemas),
     })
 }
 

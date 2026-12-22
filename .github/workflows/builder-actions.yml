@@ -40,7 +40,7 @@ jobs:
     name: Builder actions on protocol 12
     if: github.repository == 'SundaeSwap-finance/pallas'
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,7 +48,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Test the comparison
         working-directory: builder-actions
-        run: cargo test --package builder-actions --package read-transactions
+        run: cargo test --package builder-actions --package read-transactions --package map-utxorpc
       - name: Download cardano-node
         run: |
           mkdir "$RUNNER_TEMP/cardano-node"

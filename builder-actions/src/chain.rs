@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use serde_json::Value;
+use serde::de::{DeserializeOwned, Error};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::{Value, value::RawValue};
 
 use crate::outcome::{IntoStop, Stop};
 
@@ -67,6 +68,75 @@ pub struct Script {
     pub cbor: String,
 }
 
+/// Outputs and the inline datums they hold, by the id of the output.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Unspent {
+    pub outputs: Outputs,
+    pub inline_datums: BTreeMap<String, InlineDatum>,
+}
+
+/// The hash and the value of an inline datum.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct InlineDatum {
+    pub hash: String,
+    pub value: PlutusData,
+}
+
+/// Plutus data in the detailed JSON form of cardano-cli.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PlutusData {
+    #[serde(serialize_with = "integer_as_text", deserialize_with = "integer")]
+    pub int: Option<i128>,
+    pub bytes: Option<String>,
+    pub list: Option<Vec<PlutusData>>,
+    pub map: Option<Vec<PlutusPair>>,
+    pub constructor: Option<u64>,
+    pub fields: Option<Vec<PlutusData>>,
+}
+
+/// An entry of a map in [`PlutusData`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlutusPair {
+    pub k: PlutusData,
+    pub v: PlutusData,
+}
+
+/// Writes an integer as text, since a JSON value holds 64 bits.
+fn integer_as_text<S: Serializer>(
+    integer: &Option<i128>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    integer
+        .map(|integer| integer.to_string())
+        .serialize(serializer)
+}
+
+fn integer<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<i128>, D::Error> {
+    let number = <&RawValue>::deserialize(deserializer)?.get();
+    parse_integer(number)
+        .map(Some)
+        .ok_or_else(|| D::Error::custom(format!("{number} is not an integer of 128 bits")))
+}
+
+/// Parses an integer, which cardano-cli writes with an exponent above 10^19.
+fn parse_integer(number: &str) -> Option<i128> {
+    let Some((significand, exponent)) = number.split_once('e') else {
+        return number.parse().ok();
+    };
+    let (whole, fraction) = significand.split_once('.').unwrap_or((significand, ""));
+    let fraction = fraction.trim_end_matches('0');
+    let zeros = exponent
+        .parse::<u32>()
+        .ok()?
+        .checked_sub(fraction.len().try_into().ok()?)?;
+
+    format!("{whole}{fraction}")
+        .parse::<i128>()
+        .ok()?
+        .checked_mul(10_i128.checked_pow(zeros)?)
+}
+
 #[derive(Deserialize)]
 struct Manifest {
     network: Network,
@@ -99,6 +169,14 @@ struct CliOutput {
 }
 
 #[derive(Deserialize)]
+struct CliInlineDatum {
+    #[serde(rename = "inlineDatumhash")]
+    hash: Option<String>,
+    #[serde(rename = "inlineDatum")]
+    value: Option<PlutusData>,
+}
+
+#[derive(Deserialize)]
 struct CliReferenceScript {
     script: Script,
 }
@@ -108,6 +186,23 @@ pub fn parse_outputs(json: &str) -> Result<Outputs, serde_json::Error> {
     serde_json::from_str::<BTreeMap<String, CliOutput>>(json)?
         .into_iter()
         .map(|(id, output)| Ok((id, output.try_into()?)))
+        .collect()
+}
+
+/// Reads the inline datums in the output of `cardano-cli query utxo
+/// --output-json`.
+pub fn parse_inline_datums(json: &str) -> Result<BTreeMap<String, InlineDatum>, serde_json::Error> {
+    let outputs: BTreeMap<String, CliInlineDatum> = serde_json::from_str(json)?;
+
+    outputs
+        .into_iter()
+        .filter_map(|(id, output)| match (output.hash, output.value) {
+            (None, None) => None,
+            (Some(hash), Some(value)) => Some(Ok((id, InlineDatum { hash, value }))),
+            _ => Some(Err(Error::custom(format!(
+                "output {id} has an inline datum or its hash without the other"
+            )))),
+        })
         .collect()
 }
 
@@ -241,10 +336,31 @@ impl Chain {
 
     /// The outputs `selection` names, in the options of `query utxo`.
     pub fn outputs(&self, selection: &[&str]) -> Result<Outputs, Stop> {
+        parse_outputs(&self.query_outputs(selection)?)
+            .or_setup("parsing the outputs of cardano-cli")
+    }
+
+    /// The outputs `selection` names and their inline datums.
+    pub fn unspent(&self, selection: &[&str]) -> Result<Unspent, Stop> {
+        let json = self.query_outputs(selection)?;
+
+        Ok(Unspent {
+            outputs: parse_outputs(&json).or_setup("parsing the outputs of cardano-cli")?,
+            inline_datums: parse_inline_datums(&json)
+                .or_setup("parsing the inline datums of cardano-cli")?,
+        })
+    }
+
+    /// The outputs with the ids of `outputs` and their inline datums.
+    pub fn unspent_of(&self, outputs: &Outputs) -> Result<Unspent, Stop> {
+        let selection: Vec<&str> = outputs.keys().flat_map(|id| ["--tx-in", id]).collect();
+        self.unspent(&selection)
+    }
+
+    fn query_outputs(&self, selection: &[&str]) -> Result<String, Stop> {
         let mut arguments = vec!["dijkstra", "query", "utxo", "--output-json"];
         arguments.extend(selection);
-
-        parse_outputs(&self.cli(&arguments)?).or_setup("parsing the outputs of cardano-cli")
+        self.cli(&arguments)
     }
 
     /// The output of `wallet` with the most lovelace and nothing else.
@@ -366,5 +482,42 @@ mod tests {
             outputs[&format!("{sample}#3")].datum_hash.as_deref(),
             Some("45262f40ee42b0f71855608c466ff80dec3728859a2de93ef71e56d9105510a6")
         );
+    }
+
+    #[test]
+    fn an_inline_datum_keeps_integers_wider_than_64_bits() {
+        let datums = parse_inline_datums(include_str!("../testdata/wide.utxo.json")).unwrap();
+        let integers: Vec<_> = datums["aa#0"]
+            .value
+            .fields
+            .iter()
+            .flatten()
+            .filter_map(|field| field.int)
+            .collect();
+
+        assert_eq!(integers, [42, (1 << 63) + 5, -(1 << 63) - 5, 1_i128 << 70]);
+    }
+
+    #[test]
+    fn a_number_with_an_exponent_is_read_exactly() {
+        assert_eq!(parse_integer("-1.2e20"), Some(-120_000_000_000_000_000_000));
+        assert_eq!(parse_integer("1e20"), Some(100_000_000_000_000_000_000));
+        assert_eq!(parse_integer("1.25e1"), None);
+        assert_eq!(parse_integer("1e40"), None);
+    }
+
+    #[test]
+    fn an_output_without_an_inline_datum_has_none() {
+        let datums = parse_inline_datums(include_str!("../testdata/utxo.json")).unwrap();
+        let sample = "988cbf4183ef28dbbffff8a2dc130c6530ee4e270a8cfdac78fb0c8b26d0b983";
+
+        assert_eq!(
+            datums[&format!("{sample}#0")].value,
+            PlutusData {
+                int: Some(42),
+                ..PlutusData::default()
+            }
+        );
+        assert!(!datums.contains_key(&format!("{sample}#3")));
     }
 }
