@@ -10,7 +10,7 @@ use builder_actions::outcome::{IntoStop, Stop};
 use builder_actions::transactions::{COMPARED, sample, script_spend, with_sub_transaction};
 use pallas::ledger::traverse::MultiEraBlock;
 
-use crate::blocks::blocks_after;
+use crate::blocks::Blocks;
 use crate::contents::{contents, outputs};
 
 mod blocks;
@@ -36,7 +36,10 @@ async fn read(chain: Arc<Chain>) -> Result<Vec<String>, Stop> {
         outer_outputs.extend(outputs);
     }
 
-    let blocks = blocks_after(&chain, &before, &chain.tip()?).await?;
+    let blocks = Blocks::after(&chain, &before)
+        .await?
+        .up_to(&chain.tip()?)
+        .await?;
     let blocks = blocks
         .iter()
         .map(|block| MultiEraBlock::decode(block))
