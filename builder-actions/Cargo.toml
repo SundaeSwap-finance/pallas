@@ -1,6 +1,6 @@
 [package]
 name = "builder-actions"
-description = "Checks the actions a transaction builder performs through pallas against cardano-cli on a protocol 12 chain"
+description = "Checks the actions a transaction builder performs through pallas against cardano-cli on local chains"
 version = "0.0.0"
 edition = "2024"
 license = "Apache-2.0"
@@ -19,6 +19,7 @@ resolver = "2"
 members = [
   "cost-script",
   "follow-chain",
+  "follow-protocol-step",
   "map-earlier-utxorpc",
   "map-utxorpc",
   "query-parameters",

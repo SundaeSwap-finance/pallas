@@ -9,36 +9,58 @@ use crate::trees::{LEIOS_UPSTREAM, Trees, UPSTREAM};
 pub struct Action {
     pub name: &'static str,
     pub package: &'static str,
+    pub protocol: Protocol,
 }
 
-pub const ACTIONS: [Action; 7] = [
+/// The protocol versions of the chain an action runs on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Protocol {
+    /// Protocol 12 from the first block.
+    Twelve,
+    /// Protocol 11 until a hard fork action, then protocol 12.
+    ElevenToTwelve,
+}
+
+pub const ACTIONS: [Action; 8] = [
     Action {
         name: "follow the chain",
         package: "follow-chain",
+        protocol: Protocol::Twelve,
     },
     Action {
         name: "read blocks and transactions",
         package: "read-transactions",
+        protocol: Protocol::Twelve,
     },
     Action {
         name: "query protocol parameters",
         package: "query-parameters",
+        protocol: Protocol::Twelve,
     },
     Action {
         name: "query UTxO",
         package: "query-utxo",
+        protocol: Protocol::Twelve,
     },
     Action {
         name: "build and submit a transaction",
         package: "submit-transaction",
+        protocol: Protocol::Twelve,
     },
     Action {
         name: "cost a script",
         package: "cost-script",
+        protocol: Protocol::Twelve,
     },
     Action {
         name: "map to UTxO RPC",
         package: "map-utxorpc",
+        protocol: Protocol::Twelve,
+    },
+    Action {
+        name: "follow and read across the step from protocol 11 to 12",
+        package: "follow-protocol-step",
+        protocol: Protocol::ElevenToTwelve,
     },
 ];
 
@@ -46,6 +68,7 @@ pub const ACTIONS: [Action; 7] = [
 pub const EARLIER_SCHEMAS: Action = Action {
     name: "map to UTxO RPC v1alpha and v1beta",
     package: "map-earlier-utxorpc",
+    protocol: Protocol::Twelve,
 };
 
 /// The outcomes on one tree of every action, in the order of [`ACTIONS`], and
@@ -101,7 +124,7 @@ impl Results {
         std::iter::once(&self.upstream).chain(&self.leios_upstream)
     }
 
-    /// One line per action per tree, then what is not checked, then the count
+    /// One line per action per tree, then what is not compared, then the count
     /// of actions with a result on every tree.
     pub fn lines(&self) -> Vec<String> {
         let mut lines = vec![];
@@ -119,10 +142,9 @@ impl Results {
             ));
         }
 
-        lines.push("not checked: the crossing from protocol 11 to 12".to_string());
         lines.push(
-            "not compared in a block: every field except its number, hash, slot, previous hash \
-             and transactions"
+            "not compared in a block: every field except its number, hash, slot, era, previous \
+             hash and transactions"
                 .to_string(),
         );
         lines.push(format!(
@@ -200,7 +222,7 @@ mod tests {
     }
 
     fn count_line(count: usize, trees: &str) -> String {
-        format!("day one actions: {count} of 7 checked on {trees}")
+        format!("day one actions: {count} of 8 checked on {trees}")
     }
 
     #[test]
@@ -212,7 +234,7 @@ mod tests {
         let results = both(upstream, passed("b"));
         let lines = results.lines();
 
-        assert_eq!(lines.last(), Some(&count_line(7, "2 trees")));
+        assert_eq!(lines.last(), Some(&count_line(8, "2 trees")));
         assert!(results.complete());
         assert!(lines.contains(&"a: cost a script: FAIL: no answer".to_string()));
     }
@@ -225,7 +247,7 @@ mod tests {
         };
         let results = both(passed("a"), leios_upstream);
 
-        assert_eq!(results.lines().last(), Some(&count_line(6, "2 trees")));
+        assert_eq!(results.lines().last(), Some(&count_line(7, "2 trees")));
         assert!(!results.complete());
     }
 
@@ -235,7 +257,7 @@ mod tests {
         let note = "a: map to UTxO RPC v1alpha and v1beta (not counted): NOTE: v1alpha differs";
 
         assert!(results.lines().contains(&note.to_string()));
-        assert_eq!(results.lines().last(), Some(&count_line(7, "2 trees")));
+        assert_eq!(results.lines().last(), Some(&count_line(8, "2 trees")));
         assert!(results.complete());
     }
 
@@ -247,7 +269,7 @@ mod tests {
         };
         let results = both(upstream, passed("b"));
 
-        assert_eq!(results.lines().last(), Some(&count_line(7, "2 trees")));
+        assert_eq!(results.lines().last(), Some(&count_line(8, "2 trees")));
         assert!(!results.complete());
     }
 
@@ -270,12 +292,12 @@ mod tests {
             checked(&trees("open")),
             (
                 vec!["base".into(), "open".into()],
-                Some(count_line(7, "2 trees"))
+                Some(count_line(8, "2 trees"))
             )
         );
         assert_eq!(
             checked(&trees("base")),
-            (vec!["base".into()], Some(count_line(7, "1 tree")))
+            (vec!["base".into()], Some(count_line(8, "1 tree")))
         );
     }
 
@@ -287,6 +309,6 @@ mod tests {
         );
 
         assert!(results.lines().iter().all(|line| !line.contains('\n')));
-        assert_eq!(results.lines().len(), 21);
+        assert_eq!(results.lines().len(), 22);
     }
 }

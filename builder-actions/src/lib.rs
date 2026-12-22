@@ -6,6 +6,7 @@ pub mod build;
 pub mod chain;
 pub mod compare;
 pub mod outcome;
+pub mod protocol_step;
 pub mod summary;
 pub mod transactions;
 pub mod trees;

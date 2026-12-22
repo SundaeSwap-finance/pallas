@@ -95,6 +95,8 @@ pub struct Redeemer {
 
 /// A signed transaction, its file and its contents.
 pub struct Signed {
+    /// The command group of cardano-cli for the era of the transaction.
+    pub group: &'static str,
     pub file: String,
     pub cbor: String,
     pub contents: Transaction,
@@ -233,11 +235,12 @@ fn redeemer(value: &Value) -> Result<Redeemer, String> {
 }
 
 impl Chain {
-    fn sign(&self, name: &str, key: &str) -> Result<Signed, Stop> {
+    /// Signs the body `name` with a command of the era `group`.
+    pub fn sign(&self, group: &'static str, name: &str, key: &str) -> Result<Signed, Stop> {
         let file = self.file(&format!("{name}.signed"));
 
         self.cli(&[
-            "dijkstra",
+            group,
             "transaction",
             "sign",
             "--tx-body-file",
@@ -262,6 +265,7 @@ impl Chain {
             serde_json::from_slice(&envelope).or_setup("parsing a signed transaction")?;
 
         Ok(Signed {
+            group,
             file,
             cbor: text(&envelope["cborHex"]).or_setup("reading a signed transaction")?,
             contents: Transaction::from_view(&id, &view).or_setup("reading a transaction view")?,
@@ -285,7 +289,7 @@ impl Chain {
     /// outputs once they are on the chain.
     pub fn submit(&self, signed: &Signed, outputs: usize) -> Result<Outputs, Stop> {
         self.cli(&[
-            "dijkstra",
+            signed.group,
             "transaction",
             "submit",
             "--tx-file",
@@ -380,7 +384,8 @@ pub fn sample(chain: &Chain) -> Result<(Signed, Outputs), Stop> {
         &chain.file("sample.body"),
     ])?;
 
-    let signed = chain.sign("sample", &wallet.signing_key_file.display().to_string())?;
+    let key = wallet.signing_key_file.display().to_string();
+    let signed = chain.sign("dijkstra", "sample", &key)?;
     let outputs = chain.submit(&signed, SAMPLE_OUTPUTS)?;
 
     Ok((signed, outputs))
@@ -421,7 +426,7 @@ pub fn with_wide_integers(chain: &Chain) -> Result<(Signed, Outputs), Stop> {
         "--out-file",
         &chain.file("first-mint.body"),
     ])?;
-    let first = chain.sign("first-mint", &key)?;
+    let first = chain.sign("dijkstra", "first-mint", &key)?;
     chain.submit(&first, 2)?;
     let first = &first.contents.id;
 
@@ -453,7 +458,7 @@ pub fn with_wide_integers(chain: &Chain) -> Result<(Signed, Outputs), Stop> {
         &chain.file("wide.body"),
     ])?;
 
-    let signed = chain.sign("wide", &key)?;
+    let signed = chain.sign("dijkstra", "wide", &key)?;
     let outputs = chain.submit(&signed, 2)?;
 
     Ok((signed, outputs))
@@ -486,7 +491,8 @@ pub fn script_spend(chain: &Chain, sample: &str) -> Result<Signed, Stop> {
         &chain.file("spend.body"),
     ])?;
 
-    chain.sign("spend", &wallet.signing_key_file.display().to_string())
+    let key = wallet.signing_key_file.display().to_string();
+    chain.sign("dijkstra", "spend", &key)
 }
 
 /// Builds a transaction that holds a sub-transaction with a guard, which
@@ -543,7 +549,8 @@ pub fn with_sub_transaction(chain: &Chain) -> Result<Signed, Stop> {
         &chain.file("outer.body"),
     ])?;
 
-    chain.sign("outer", &outer.signing_key_file.display().to_string())
+    let key = outer.signing_key_file.display().to_string();
+    chain.sign("dijkstra", "outer", &key)
 }
 
 #[cfg(test)]
