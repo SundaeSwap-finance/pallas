@@ -127,7 +127,12 @@ fn check_tree(
     let source = tree.join("builder-actions");
     let builds = ACTIONS.map(|action| build(action.package, &source));
     let earlier_schemas = build(EARLIER_SCHEMAS.package, &source);
-    let chain = LocalChain::start(programs, &directory)?;
+    let chain = LocalChain::start(
+        programs,
+        "--output-dir",
+        &directory.join("chain"),
+        |chain| chain.check_protocol("Dijkstra", 12),
+    )?;
     let run = |action: &Action, build: &Result<PathBuf, Stop>| {
         build
             .clone()
@@ -176,18 +181,24 @@ struct LocalChain {
 }
 
 impl LocalChain {
-    fn start(programs: &Path, directory: &Path) -> Result<Self, String> {
-        let log = directory.join("cardano-testnet.log");
+    /// Starts a chain in `directory`, which is the value of the `option` of
+    /// cardano-testnet, and waits until it is `ready`.
+    fn start(
+        programs: &Path,
+        option: &str,
+        directory: &Path,
+        ready: impl Fn(&Chain) -> Result<(), Stop>,
+    ) -> Result<Self, String> {
+        let log = directory.with_extension("log");
         let output = File::create(&log).map_err(|error| format!("creating a log: {error}"))?;
         let errors = output
             .try_clone()
             .map_err(|error| format!("creating a log: {error}"))?;
         let cli = programs.join("cardano-cli");
-        let chain = directory.join("chain");
 
         let testnet = Command::new(programs.join("cardano-testnet"))
-            .args(["cardano", "--output-dir"])
-            .arg(&chain)
+            .args(["cardano", option])
+            .arg(directory)
             .env("CARDANO_CLI", &cli)
             .env("CARDANO_NODE", programs.join("cardano-node"))
             .stdin(Stdio::null())
@@ -197,14 +208,14 @@ impl LocalChain {
             .map_err(|error| format!("starting cardano-testnet failed: {error}"))?;
         let mut local = Self {
             testnet,
-            directory: chain,
+            directory: directory.to_path_buf(),
             cli,
         };
 
+        let files = directory.with_extension("files");
         let start = Instant::now();
         loop {
-            let state = Chain::open(&local.directory, &local.cli, &directory.join("start.files"))
-                .and_then(|chain| chain.check_protocol_12());
+            let state = Chain::open(directory, &local.cli, &files).and_then(|chain| ready(&chain));
 
             match state {
                 Ok(()) => return Ok(local),

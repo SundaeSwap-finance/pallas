@@ -320,12 +320,12 @@ impl Chain {
         self.cli_json(&["dijkstra", "query", "protocol-parameters"])
     }
 
-    /// Checks that the last block is in the Dijkstra era at protocol 12.
-    pub fn check_protocol_12(&self) -> Result<(), Stop> {
+    /// Checks that the last block is in `era` at protocol `major`.
+    pub fn check_protocol(&self, era: &str, major: u64) -> Result<(), Stop> {
         let tip: Value = self.cli_json(&["dijkstra", "query", "tip"])?;
         let version = &self.protocol_parameters()?["protocolVersion"]["major"];
 
-        if tip["era"] == "Dijkstra" && tip.get("hash").is_some() && version == 12 {
+        if tip["era"] == era && tip.get("hash").is_some() && *version == major {
             Ok(())
         } else {
             Err(Stop::Setup(format!(
