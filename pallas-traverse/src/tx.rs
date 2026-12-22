@@ -22,7 +22,7 @@ use crate::{
 };
 
 #[cfg(feature = "unstable")]
-use crate::{TopLevelFacts, TopLevelPlutusData};
+use crate::{TopLevelFacts, TopLevelPlutusData, probe};
 
 impl<'b> MultiEraTx<'b> {
     pub fn from_byron(tx: &'b byron::TxPayload<'b>) -> Self {
@@ -127,15 +127,16 @@ impl<'b> MultiEraTx<'b> {
     /// Dijkstra.
     pub fn decode(cbor: &'b [u8]) -> Result<Self, Error> {
         #[cfg(feature = "unstable")]
-        if let Ok(tx) = minicbor::decode::<dijkstra::BlockTransaction>(cbor) {
-            return Ok(MultiEraTx::Dijkstra(Box::new(Cow::Owned(tx.into()))));
-        }
+        if probe::tx_shape(cbor) != probe::TxShape::ValidityThird {
+            if let Ok(tx) = minicbor::decode::<dijkstra::BlockTransaction>(cbor) {
+                return Ok(MultiEraTx::Dijkstra(Box::new(Cow::Owned(tx.into()))));
+            }
 
-        #[cfg(feature = "unstable")]
-        if let Ok(tx) = minicbor::decode::<dijkstra::MempoolTransaction>(cbor)
-            && !tx.is_valid_supplied
-        {
-            return Ok(MultiEraTx::Dijkstra(Box::new(Cow::Owned(tx.into()))));
+            if let Ok(tx) = minicbor::decode::<dijkstra::MempoolTransaction>(cbor)
+                && !tx.is_valid_supplied
+            {
+                return Ok(MultiEraTx::Dijkstra(Box::new(Cow::Owned(tx.into()))));
+            }
         }
 
         if let Ok(tx) = minicbor::decode(cbor) {
@@ -2152,8 +2153,8 @@ mod tests {
         ("aux_plutus_v1_scripts", |tx| {
             let _ = tx.aux_plutus_v1_scripts();
         }),
-        ("multi_era_aux_native_scripts", |tx| {
-            let _ = tx.multi_era_aux_native_scripts();
+        ("multi_era_aux_native_scripts_with_bytes", |tx| {
+            let _ = tx.multi_era_aux_native_scripts_with_bytes();
         }),
         ("vkey_witnesses", |tx| {
             let _ = tx.vkey_witnesses();

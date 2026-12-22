@@ -3,7 +3,6 @@ use itertools::Itertools;
 use pallas_addresses::{Address, StakePayload};
 use pallas_codec::utils::{Bytes, KeyValuePairs, NonEmptySet, PositiveCoin};
 use pallas_crypto::hash::Hash;
-use pallas_primitives::conway::RedeemersValue;
 use pallas_primitives::{
     alonzo,
     conway::{
@@ -154,6 +153,13 @@ impl DataLookupTable {
 impl DataLookupTable {
     pub fn scripts(&self) -> HashMap<ScriptHash, ScriptVersion> {
         self.scripts.clone()
+    }
+
+    pub(crate) fn drain_datums(&mut self, drain: impl FnMut(&mut PlutusData)) {
+        let mut drain = drain;
+        for datum in self.datum.values_mut() {
+            drain(datum);
+        }
     }
 }
 
@@ -675,41 +681,40 @@ pub fn get_redeemers_info<'a>(
             .redeemer
             .as_deref()
             .map(|m| {
-                let redeemers = match m {
-                    pallas_primitives::conway::Redeemers::List(arr) => arr
-                        .deref()
-                        .iter()
-                        .map(|r| {
-                            (
-                                RedeemersKey {
-                                    tag: r.tag,
-                                    index: r.index,
-                                },
-                                RedeemersValue {
-                                    data: r.data.clone(),
-                                    ex_units: r.ex_units,
-                                },
-                            )
-                        })
-                        .collect::<Vec<_>>(),
-                    pallas_primitives::conway::Redeemers::Map(arr) => arr
-                        .iter()
-                        .map(|(k, v)| (k.clone(), v.clone()))
-                        .collect::<Vec<_>>(),
-                };
+                let redeemers: Vec<(RedeemersKey, &PlutusData, pallas_primitives::ExUnits)> =
+                    match m {
+                        pallas_primitives::conway::Redeemers::List(arr) => arr
+                            .deref()
+                            .iter()
+                            .map(|r| {
+                                (
+                                    RedeemersKey {
+                                        tag: r.tag,
+                                        index: r.index,
+                                    },
+                                    &r.data,
+                                    r.ex_units,
+                                )
+                            })
+                            .collect(),
+                        pallas_primitives::conway::Redeemers::Map(arr) => arr
+                            .iter()
+                            .map(|(k, v)| (k.clone(), &v.data, v.ex_units))
+                            .collect(),
+                    };
 
                 redeemers
-                    .iter()
+                    .into_iter()
                     .sorted_by(|a, b| sort_redeemers(&a.0, &b.0))
-                    .map(|(redeemer_key, redeemer_value)| {
+                    .map(|(redeemer_key, data, ex_units)| {
                         let redeemer = Redeemer {
                             tag: redeemer_key.tag,
                             index: redeemer_key.index,
-                            data: redeemer_value.data.clone(),
-                            ex_units: redeemer_value.ex_units,
+                            data: data.clone(),
+                            ex_units,
                         };
 
-                        to_script_purpose(redeemer_key).map(|purpose| (purpose, redeemer))
+                        to_script_purpose(&redeemer_key).map(|purpose| (purpose, redeemer))
                     })
                     .collect::<Result<Vec<_>, _>>()
             })
@@ -1091,9 +1096,11 @@ pub fn sort_reward_accounts(a: &Bytes, b: &Bytes) -> Ordering {
 #[cfg(test)]
 mod tests {
     use super::{
-        Address, BTreeMap, Bytes, DataLookupTable, Hash, ResolvedInput, ScriptRef,
-        TransactionInput, TransactionOutput, cmp_reward_accounts, get_withdrawals_info,
+        Address, BTreeMap, Bytes, DataLookupTable, Hash, NativeScript, PostAlonzoTransactionOutput,
+        ResolvedInput, ScriptRef, TransactionInput, TransactionOutput, Value, cmp_reward_accounts,
+        get_withdrawals_info,
     };
+    use pallas_codec::utils::{CborWrap, KeepRaw};
     use pallas_crypto::hash::Hasher;
     use pallas_traverse::{ComputeHash, Era, MultiEraTx};
 
@@ -1242,5 +1249,43 @@ mod tests {
                 assert_eq!(super::sort_reward_accounts(a, b), cmp_reward_accounts(a, b));
             }
         }
+    }
+
+    #[test]
+    fn a_built_reference_native_script_is_keyed_by_the_hash_of_its_original_bytes() {
+        let key: Hash<28> = "40e3e9c3dcde34a83552f8ef5adc959553603b462eae174fa66d7514"
+            .parse()
+            .unwrap();
+        let script = NativeScript::ScriptAll(vec![NativeScript::ScriptPubkey(key)]);
+        let output = TransactionOutput::PostAlonzo(KeepRaw::from(PostAlonzoTransactionOutput {
+            address: vec![0x00].into(),
+            value: Value::Coin(0),
+            datum_option: None,
+            script_ref: Some(CborWrap(ScriptRef::NativeScript(KeepRaw::from(script)))),
+        }));
+        let utxos = [ResolvedInput {
+            input: TransactionInput {
+                transaction_id: Hash::new([0; 32]),
+                index: 0,
+            },
+            output,
+        }];
+
+        let no_bytes: Hash<28> = "0d94e174732ef9aae73f395ab44507bfa983d65023c11a951f0c32e4"
+            .parse()
+            .unwrap();
+        let cbor = conway_tx_outputting(&COMMITTED_SCRIPT);
+        let tx = MultiEraTx::decode_for_era(Era::Conway, &cbor).unwrap();
+
+        let keys: Vec<_> = DataLookupTable::from_transaction(&tx, &utxos)
+            .scripts()
+            .into_keys()
+            .collect();
+
+        assert_eq!(
+            keys,
+            vec![no_bytes],
+            "a script built in code holds no original bytes"
+        );
     }
 }
