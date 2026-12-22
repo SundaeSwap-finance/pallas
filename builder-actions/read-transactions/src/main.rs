@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use builder_actions::action::{self, answer};
-use builder_actions::chain::{Assets, Chain, Output, Outputs, Script, Tip};
+use builder_actions::action;
+use builder_actions::chain::{Assets, Chain, Output, Outputs, Script};
 use builder_actions::compare::same;
 use builder_actions::outcome::{IntoStop, Stop};
 use builder_actions::transactions::{
@@ -18,10 +18,11 @@ use pallas::ledger::traverse::{
     MultiEraBlock, MultiEraOutput, MultiEraPolicyAssets, MultiEraRedeemer, MultiEraScriptRef,
     MultiEraSigners, MultiEraTx,
 };
-use pallas::network::facades::NodeClient;
-use pallas::network::miniprotocols::Point;
-use pallas::network::miniprotocols::chainsync::NextResponse;
 use serde_json::{Value, json};
+
+use crate::blocks::blocks_after;
+
+mod blocks;
 
 fn main() -> ExitCode {
     action::main(read)
@@ -82,37 +83,6 @@ async fn read(chain: Arc<Chain>) -> Result<Vec<String>, Stop> {
 
     checked.push(format!("each by its {}", COMPARED.join(", ")));
     Ok(checked)
-}
-
-/// Reads the blocks after `start` up to `end`.
-async fn blocks_after(chain: &Chain, start: &Tip, end: &Tip) -> Result<Vec<Vec<u8>>, Stop> {
-    let connect = NodeClient::connect(&chain.socket, chain.magic);
-    let mut client = answer("NodeClient::connect", connect).await?;
-    let sync = client.chainsync();
-    let start_hash = hex::decode(&start.hash).or_setup("reading a block hash")?;
-    let start = Point::Specific(start.slot, start_hash);
-    answer("chainsync find_intersect", sync.find_intersect(vec![start])).await?;
-
-    let mut blocks = vec![];
-
-    loop {
-        let next = answer(
-            "chainsync request_or_await_next",
-            sync.request_or_await_next(),
-        )
-        .await?;
-
-        if let NextResponse::RollForward(content, _) = next {
-            let number = MultiEraBlock::decode(&content)
-                .or_gap("MultiEraBlock::decode")?
-                .number();
-            blocks.push(content.to_vec());
-
-            if number >= end.block {
-                return Ok(blocks);
-            }
-        }
-    }
 }
 
 fn contents(transaction: &MultiEraTx) -> Result<Transaction, Stop> {
