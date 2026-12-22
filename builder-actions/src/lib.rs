@@ -9,3 +9,4 @@ pub mod outcome;
 pub mod summary;
 pub mod transactions;
 pub mod trees;
+pub mod utxorpc;

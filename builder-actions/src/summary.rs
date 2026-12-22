@@ -11,7 +11,7 @@ pub struct Action {
     pub package: &'static str,
 }
 
-pub const ACTIONS: [Action; 6] = [
+pub const ACTIONS: [Action; 7] = [
     Action {
         name: "follow the chain",
         package: "follow-chain",
@@ -36,22 +36,37 @@ pub const ACTIONS: [Action; 6] = [
         name: "cost a script",
         package: "cost-script",
     },
+    Action {
+        name: "map to UTxO RPC",
+        package: "map-utxorpc",
+    },
 ];
 
-/// The outcomes of every action on one tree, in the order of [`ACTIONS`].
+/// The mapping to the schemas before v1, which is noted and not counted.
+pub const EARLIER_SCHEMAS: Action = Action {
+    name: "map to UTxO RPC v1alpha and v1beta",
+    package: "map-earlier-utxorpc",
+};
+
+/// The outcomes on one tree of every action, in the order of [`ACTIONS`], and
+/// of [`EARLIER_SCHEMAS`].
 pub struct TreeOutcomes {
     pub tree: String,
     pub outcomes: [Outcome; ACTIONS.len()],
+    pub earlier_schemas: Outcome,
 }
 
 impl TreeOutcomes {
     /// The outcomes of a tree on which `reason` stopped every action.
     pub fn not_checked(tree: &str, reason: &str) -> Self {
+        let not_checked = || Outcome::SetupFailure {
+            reason: reason.to_string(),
+        };
+
         Self {
             tree: tree.to_string(),
-            outcomes: std::array::from_fn(|_| Outcome::SetupFailure {
-                reason: reason.to_string(),
-            }),
+            outcomes: std::array::from_fn(|_| not_checked()),
+            earlier_schemas: not_checked(),
         }
     }
 }
@@ -93,14 +108,15 @@ impl Results {
 
         for tree in self.trees() {
             for (action, outcome) in ACTIONS.iter().zip(&tree.outcomes) {
-                let result = match outcome {
-                    Outcome::Pass { checked } => format!("PASS: {}", checked.join(", ")),
-                    Outcome::Gap { reason } => format!("FAIL: {reason}"),
-                    Outcome::SetupFailure { reason } => format!("NOT CHECKED: {reason}"),
-                };
-                let result = result.split_whitespace().collect::<Vec<_>>().join(" ");
+                let result = result("PASS", outcome);
                 lines.push(format!("{}: {}: {result}", tree.tree, action.name));
             }
+            lines.push(format!(
+                "{}: {} (not counted): {}",
+                tree.tree,
+                EARLIER_SCHEMAS.name,
+                result("NOTE", &tree.earlier_schemas)
+            ));
         }
 
         lines.push("not checked: the crossing from protocol 11 to 12".to_string());
@@ -113,6 +129,13 @@ impl Results {
             "not compared in a transaction: the datums of required top-level guards, {}",
             NOT_COMPARED.join(", ")
         ));
+        lines.push(
+            "not compared in UTxO RPC: the timestamp of a block, whether a transaction succeeded, \
+             the output and redeemer inside an input, the original CBOR of an output and a \
+             redeemer, metadata integers beyond i64 and what is not compared in a block or a \
+             transaction"
+                .to_string(),
+        );
         lines.push(format!(
             "day one actions: {} of {} checked on {}",
             self.checked(),
@@ -125,9 +148,12 @@ impl Results {
         lines
     }
 
-    /// Whether every action has a result on every tree.
+    /// Whether every action and [`EARLIER_SCHEMAS`] have a result on every tree.
     pub fn complete(&self) -> bool {
         self.checked() == ACTIONS.len()
+            && self
+                .trees()
+                .all(|tree| !matches!(tree.earlier_schemas, Outcome::SetupFailure { .. }))
     }
 
     fn checked(&self) -> usize {
@@ -140,6 +166,16 @@ impl Results {
     }
 }
 
+/// Writes an outcome on one line, with `pass` for [`Outcome::Pass`].
+fn result(pass: &str, outcome: &Outcome) -> String {
+    let result = match outcome {
+        Outcome::Pass { checked } => format!("{pass}: {}", checked.join(", ")),
+        Outcome::Gap { reason } => format!("FAIL: {reason}"),
+        Outcome::SetupFailure { reason } => format!("NOT CHECKED: {reason}"),
+    };
+    result.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -150,6 +186,9 @@ mod tests {
             outcomes: std::array::from_fn(|_| Outcome::Pass {
                 checked: vec!["the tip".into()],
             }),
+            earlier_schemas: Outcome::Pass {
+                checked: vec!["v1alpha differs".into()],
+            },
         }
     }
 
@@ -161,7 +200,7 @@ mod tests {
     }
 
     fn count_line(count: usize, trees: &str) -> String {
-        format!("day one actions: {count} of 6 checked on {trees}")
+        format!("day one actions: {count} of 7 checked on {trees}")
     }
 
     #[test]
@@ -173,7 +212,7 @@ mod tests {
         let results = both(upstream, passed("b"));
         let lines = results.lines();
 
-        assert_eq!(lines.last(), Some(&count_line(6, "2 trees")));
+        assert_eq!(lines.last(), Some(&count_line(7, "2 trees")));
         assert!(results.complete());
         assert!(lines.contains(&"a: cost a script: FAIL: no answer".to_string()));
     }
@@ -186,7 +225,29 @@ mod tests {
         };
         let results = both(passed("a"), leios_upstream);
 
-        assert_eq!(results.lines().last(), Some(&count_line(5, "2 trees")));
+        assert_eq!(results.lines().last(), Some(&count_line(6, "2 trees")));
+        assert!(!results.complete());
+    }
+
+    #[test]
+    fn the_earlier_schemas_are_noted_and_not_counted() {
+        let results = both(passed("a"), passed("b"));
+        let note = "a: map to UTxO RPC v1alpha and v1beta (not counted): NOTE: v1alpha differs";
+
+        assert!(results.lines().contains(&note.to_string()));
+        assert_eq!(results.lines().last(), Some(&count_line(7, "2 trees")));
+        assert!(results.complete());
+    }
+
+    #[test]
+    fn earlier_schemas_not_checked_on_one_tree_are_not_complete() {
+        let mut upstream = passed("a");
+        upstream.earlier_schemas = Outcome::SetupFailure {
+            reason: "the node stopped".into(),
+        };
+        let results = both(upstream, passed("b"));
+
+        assert_eq!(results.lines().last(), Some(&count_line(7, "2 trees")));
         assert!(!results.complete());
     }
 
@@ -209,12 +270,12 @@ mod tests {
             checked(&trees("open")),
             (
                 vec!["base".into(), "open".into()],
-                Some(count_line(6, "2 trees"))
+                Some(count_line(7, "2 trees"))
             )
         );
         assert_eq!(
             checked(&trees("base")),
-            (vec!["base".into()], Some(count_line(6, "1 tree")))
+            (vec!["base".into()], Some(count_line(7, "1 tree")))
         );
     }
 
@@ -226,6 +287,6 @@ mod tests {
         );
 
         assert!(results.lines().iter().all(|line| !line.contains('\n')));
-        assert_eq!(results.lines().len(), 16);
+        assert_eq!(results.lines().len(), 21);
     }
 }

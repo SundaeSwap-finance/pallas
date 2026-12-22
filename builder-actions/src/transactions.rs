@@ -50,6 +50,18 @@ pub const NOT_COMPARED: [&str; 18] = [
 /// The CBOR of a Plutus V3 script that accepts every spend.
 pub const SPENDABLE_SCRIPT: &str = "450101002499";
 
+/// Plutus data with integers below, in and above the range of `i64` and one
+/// wider than 64 bits.
+const WIDE_DATUM: &str = r#"{"constructor": 0, "fields": [
+    {"int": 42},
+    {"int": 9223372036854775813},
+    {"int": -9223372036854775813},
+    {"int": 1180591620717411303424},
+    {"bytes": "00ff"},
+    {"list": [{"int": 1}, {"int": 2}]},
+    {"map": [{"k": {"int": 1}, "v": {"bytes": "aa"}}]}
+]}"#;
+
 /// The number of outputs of [`sample`], its change included.
 const SAMPLE_OUTPUTS: usize = 5;
 
@@ -303,6 +315,20 @@ impl Chain {
 
         Ok((file, address.trim().to_string()))
     }
+
+    /// Writes a minting policy and returns its file and id.
+    fn policy(&self, name: &str, script: &Value) -> Result<(String, String), Stop> {
+        let file = self.write(name, &script.to_string())?;
+        let id = self.cli(&[
+            "dijkstra",
+            "transaction",
+            "policyid",
+            "--script-file",
+            &file,
+        ])?;
+
+        Ok((file, id.trim().to_string()))
+    }
 }
 
 /// Puts a transaction on the chain that mints an asset and pays outputs with
@@ -314,15 +340,8 @@ pub fn sample(chain: &Chain) -> Result<(Signed, Outputs), Stop> {
     let [wallet, other, _] = &chain.wallets;
     let (script, script_address) = chain.spendable_script()?;
     let policy = json!({"type": "sig", "keyHash": chain.key_hash(wallet)?});
-    let policy = chain.write("policy.script", &policy.to_string())?;
-    let policy_id = chain.cli(&[
-        "dijkstra",
-        "transaction",
-        "policyid",
-        "--script-file",
-        &policy,
-    ])?;
-    let assets = format!("7 {}.746f6b656e", policy_id.trim());
+    let (policy, policy_id) = chain.policy("policy.script", &policy)?;
+    let assets = format!("7 {policy_id}.746f6b656e");
     let metadata = json!({"674": {"msg": ["a", 1]}});
     let (input, _) = chain.largest_output(wallet)?;
     let address = &wallet.address;
@@ -363,6 +382,79 @@ pub fn sample(chain: &Chain) -> Result<(Signed, Outputs), Stop> {
 
     let signed = chain.sign("sample", &wallet.signing_key_file.display().to_string())?;
     let outputs = chain.submit(&signed, SAMPLE_OUTPUTS)?;
+
+    Ok((signed, outputs))
+}
+
+/// Puts a transaction on the chain whose first output holds assets of two
+/// policies, a quantity above 2^63, [`WIDE_DATUM`] and a reference script.
+///
+/// The quantity comes from two transactions, since one mints at most 2^63 - 1
+/// of an asset.
+pub fn with_wide_integers(chain: &Chain) -> Result<(Signed, Outputs), Stop> {
+    let wallet = &chain.wallets[0];
+    let address = &wallet.address;
+    let key = wallet.signing_key_file.display().to_string();
+    let (script, _) = chain.spendable_script()?;
+    let signature = json!({"type": "sig", "keyHash": chain.key_hash(wallet)?});
+    let (policy, id) = chain.policy("policy.script", &signature)?;
+    let other = json!({"type": "all", "scripts": [signature]});
+    let (other_policy, other_id) = chain.policy("other-policy.script", &other)?;
+    let datum = chain.write("wide-datum.json", WIDE_DATUM)?;
+
+    let (input, _) = chain.largest_output(wallet)?;
+    let first_mint = format!("{} {id}.746f6b656e", i64::MAX);
+    chain.cli(&[
+        "dijkstra",
+        "transaction",
+        "build",
+        "--tx-in",
+        &input,
+        "--tx-out",
+        &format!("{address} 5000000 + {first_mint}"),
+        "--mint",
+        &first_mint,
+        "--mint-script-file",
+        &policy,
+        "--change-address",
+        address,
+        "--out-file",
+        &chain.file("first-mint.body"),
+    ])?;
+    let first = chain.sign("first-mint", &key)?;
+    chain.submit(&first, 2)?;
+    let first = &first.contents.id;
+
+    let others = format!("3 {id}.6f74686572 + 4 {other_id}.746f6b656e");
+    let quantity = i128::from(i64::MAX) + 1000;
+    chain.cli(&[
+        "dijkstra",
+        "transaction",
+        "build",
+        "--tx-in",
+        &format!("{first}#0"),
+        "--tx-in",
+        &format!("{first}#1"),
+        "--tx-out",
+        &format!("{address} 5000000 + {quantity} {id}.746f6b656e + {others}"),
+        "--tx-out-inline-datum-file",
+        &datum,
+        "--tx-out-reference-script-file",
+        &script,
+        "--mint",
+        &format!("1000 {id}.746f6b656e + {others}"),
+        "--mint-script-file",
+        &policy,
+        "--mint-script-file",
+        &other_policy,
+        "--change-address",
+        address,
+        "--out-file",
+        &chain.file("wide.body"),
+    ])?;
+
+    let signed = chain.sign("wide", &key)?;
+    let outputs = chain.submit(&signed, 2)?;
 
     Ok((signed, outputs))
 }
