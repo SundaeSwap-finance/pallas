@@ -1,0 +1,72 @@
+{
+    "auxiliary scripts": null,
+    "certificates": null,
+    "collateral inputs": [],
+    "currentTreasuryValue": null,
+    "datums": [],
+    "era": "Conway",
+    "fee": "1000000 Lovelace",
+    "governance actions": [
+        {
+            "anchor": {
+                "dataHash": "0000000000000000000000000000000000000000000000000000000000000000",
+                "url": "https://example.com"
+            },
+            "deposit": 1000000,
+            "governance action": {
+                "contents": [
+                    null,
+                    {
+                        "major": 12,
+                        "minor": 0
+                    }
+                ],
+                "tag": "HardForkInitiation"
+            },
+            "return address": {
+                "credential": {
+                    "keyHash": "69684e8fe0b1401d2e78028d88641aa9516ab7302258098732de4e99"
+                },
+                "network": "Testnet"
+            }
+        }
+    ],
+    "inputs": [
+        "7d3f8fb22e8ffd6060db29791af8bc96561ba1c7200a6c6a49fdcafac0f8ae0e#0"
+    ],
+    "metadata": null,
+    "mint": null,
+    "outputs": [
+        {
+            "address": "addr_test1vpaxnh7en4h055fetmkes32qzn3lkr9kx035lpfrfv8myvs3rc35x",
+            "address era": "Shelley",
+            "amount": {
+                "lovelace": 15000001000000
+            },
+            "datum": null,
+            "network": "Testnet",
+            "payment credential key hash": "7a69dfd99d6efa51395eed98454014e3fb0cb633e34f85234b0fb232",
+            "reference script": null,
+            "stake reference": null
+        }
+    ],
+    "redeemers": [],
+    "reference inputs": [],
+    "required signers (payment key hashes needed for scripts)": null,
+    "return collateral": null,
+    "scripts": [],
+    "total collateral": null,
+    "treasuryDonation": 0,
+    "validity range": {
+        "lower bound": null,
+        "upper bound": null
+    },
+    "voters": {},
+    "withdrawals": null,
+    "witnesses": [
+        {
+            "key": "VKey (VerKeyEd25519DSIGN \"b28d7d5c21006c5021b412ef1970d640425e374fc1276d9539f3dd56a2872fad\")",
+            "signature": "SignedDSIGN (SigEd25519DSIGN \"ca56574e492622644ce2f36a67f305d070056bff410853b00360b679ab4293eb088ecbf8c820f1326b1bb1e7d8b9672833d4840f8f61242c2b02e4107ab80402\")"
+        }
+    ]
+}

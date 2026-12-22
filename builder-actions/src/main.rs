@@ -15,7 +15,8 @@ use std::time::{Duration, Instant};
 use builder_actions::build::build;
 use builder_actions::chain::Chain;
 use builder_actions::outcome::{IntoStop, Outcome, Stop};
-use builder_actions::summary::{ACTIONS, Action, EARLIER_SCHEMAS, Results, TreeOutcomes};
+use builder_actions::protocol_step;
+use builder_actions::summary::{ACTIONS, Action, EARLIER_SCHEMAS, Protocol, Results, TreeOutcomes};
 use builder_actions::trees::{self, Trees};
 
 const UPSTREAM_URL: &str = "https://github.com/txpipe/pallas.git";
@@ -101,14 +102,15 @@ fn find_trees() -> Result<Trees, String> {
     )
 }
 
-/// Builds the action programs against `commit` and runs them on a new chain.
+/// Builds the action programs against `commit` and runs them on new chains.
 fn check_tree(
     name: &str,
     commit: &str,
     programs: &Path,
     work: &Path,
 ) -> Result<TreeOutcomes, String> {
-    let directory = work.join(commit);
+    // The path of a node's socket under this directory holds at most 108 bytes.
+    let directory = work.join(format!("{commit:.12}"));
     fs::create_dir_all(&directory).map_err(|error| format!("creating a directory: {error}"))?;
     let tree = directory.join("pallas");
     let head = run(Command::new("git").args(["rev-parse", "HEAD"]))?;
@@ -127,24 +129,29 @@ fn check_tree(
     let source = tree.join("builder-actions");
     let builds = ACTIONS.map(|action| build(action.package, &source));
     let earlier_schemas = build(EARLIER_SCHEMAS.package, &source);
-    let chain = LocalChain::start(
-        programs,
-        "--output-dir",
-        &directory.join("chain"),
-        |chain| chain.check_protocol("Dijkstra", 12),
-    )?;
-    let run = |action: &Action, build: &Result<PathBuf, Stop>| {
-        build
-            .clone()
-            .and_then(|program| run_action(action, &program, &chain, &directory))
-            .unwrap_or_else(|stop| Outcome::from(Err(stop)))
-    };
 
-    Ok(TreeOutcomes {
-        tree: name.to_string(),
-        outcomes: std::array::from_fn(|index| run(&ACTIONS[index], &builds[index])),
-        earlier_schemas: run(&EARLIER_SCHEMAS, &earlier_schemas),
-    })
+    let mut outcomes = TreeOutcomes::not_checked(name, "no chain ran for the action");
+    for protocol in [Protocol::Twelve, Protocol::ElevenToTwelve] {
+        let chain = LocalChain::at(protocol, programs, &directory);
+        let run = |action: &Action, build: &Result<PathBuf, Stop>| {
+            let chain = chain.as_ref().map_err(|error| Stop::Setup(error.clone()));
+            build
+                .clone()
+                .and_then(|program| run_action(action, &program, chain?, &directory))
+                .unwrap_or_else(|stop| Outcome::from(Err(stop)))
+        };
+
+        for (index, action) in ACTIONS.iter().enumerate() {
+            if action.protocol == protocol {
+                outcomes.outcomes[index] = run(action, &builds[index]);
+            }
+        }
+        if EARLIER_SCHEMAS.protocol == protocol {
+            outcomes.earlier_schemas = run(&EARLIER_SCHEMAS, &earlier_schemas);
+        }
+    }
+
+    Ok(outcomes)
 }
 
 fn run_action(
@@ -181,6 +188,31 @@ struct LocalChain {
 }
 
 impl LocalChain {
+    /// Starts a chain of `protocol` in a new directory under `directory`.
+    fn at(protocol: Protocol, programs: &Path, directory: &Path) -> Result<Self, String> {
+        match protocol {
+            Protocol::Twelve => Self::start(
+                programs,
+                "--output-dir",
+                &directory.join("protocol-12"),
+                |chain| chain.check_protocol("Dijkstra", 12),
+            ),
+            Protocol::ElevenToTwelve => {
+                let chain = directory.join("protocol-11-to-12");
+                run(Command::new(programs.join("cardano-testnet"))
+                    .args(["create-env", "--output"])
+                    .arg(&chain)
+                    .env("CARDANO_CLI", programs.join("cardano-cli"))
+                    .env("CARDANO_NODE", programs.join("cardano-node")))?;
+                protocol_step::configure(&chain)?;
+
+                Self::start(programs, "--node-env", &chain, |chain| {
+                    chain.check_protocol("Conway", 11)
+                })
+            }
+        }
+    }
+
     /// Starts a chain in `directory`, which is the value of the `option` of
     /// cardano-testnet, and waits until it is `ready`.
     fn start(

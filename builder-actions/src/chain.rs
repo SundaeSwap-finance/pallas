@@ -26,6 +26,8 @@ pub struct Chain {
     pub magic: u64,
     pub system_start: String,
     pub wallets: [Wallet; 3],
+    /// The verification key of a registered stake address.
+    pub stake_key_file: PathBuf,
     cli: PathBuf,
     files: PathBuf,
 }
@@ -264,6 +266,7 @@ impl Chain {
             magic: manifest.network.magic,
             system_start: manifest.network.system_start,
             wallets,
+            stake_key_file: directory.join("stake-delegators/delegator1/staking.vkey"),
             cli: cli.to_path_buf(),
             files: files.to_path_buf(),
         })

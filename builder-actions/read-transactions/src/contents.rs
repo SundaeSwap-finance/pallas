@@ -193,22 +193,30 @@ mod tests {
 
     #[test]
     fn contents_equal_the_view_of_cardano_cli() {
-        for (file, view) in [
+        for (era, file, view) in [
             (
+                Era::Dijkstra,
                 include_str!("../../testdata/sample.tx.json"),
                 include_str!("../../testdata/sample.view.json"),
             ),
             (
+                Era::Dijkstra,
                 include_str!("../../testdata/spend.tx.json"),
                 include_str!("../../testdata/spend.view.json"),
             ),
             (
+                Era::Dijkstra,
                 include_str!("../../testdata/outer.tx.json"),
                 include_str!("../../testdata/outer.view.json"),
             ),
+            (
+                Era::Conway,
+                include_str!("../../testdata/proposal.tx.json"),
+                include_str!("../../testdata/proposal.view.json"),
+            ),
         ] {
             let cbor = decoded(file);
-            let transaction = MultiEraTx::decode_for_era(Era::Dijkstra, &cbor).unwrap();
+            let transaction = MultiEraTx::decode_for_era(era, &cbor).unwrap();
             let contents = contents(&transaction).unwrap();
             let view = serde_json::from_str(view).unwrap();
             let reference = Transaction::from_view(&contents.id, &view).unwrap();
