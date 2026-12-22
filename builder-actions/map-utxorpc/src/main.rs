@@ -22,7 +22,7 @@ use pallas::network::miniprotocols::localstate::queries_v16::dijkstra::get_utxo_
 use pallas::network::miniprotocols::localstate::queries_v16::get_current_era;
 use serde_json::Value;
 
-use crate::blocks::blocks_after;
+use crate::blocks::Blocks;
 
 #[path = "../../read-transactions/src/blocks.rs"]
 mod blocks;
@@ -70,7 +70,9 @@ async fn map(chain: Arc<Chain>) -> Result<Vec<String>, Stop> {
     let wide_outputs = chain.unspent_of(&outputs)?;
 
     let tip = chain.tip()?;
-    let blocks = blocks_after(&chain, &before, &tip)
+    let blocks = Blocks::after(&chain, &before)
+        .await?
+        .up_to(&tip)
         .await?
         .iter()
         .map(|block| map_block(block))
